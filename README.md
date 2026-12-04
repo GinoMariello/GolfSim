@@ -6,6 +6,14 @@ Swing a club over a color-changing mat. A camera reads the mark the strike leave
 
 > Status: working prototype. The game, physics and courses run. The camera pipeline is tested on real swing footage with a simulated mat, and has **not yet been tested live on a real mat** (see [ROADMAP.md](ROADMAP.md)).
 
+## Screenshots
+
+![Pine Hollow hole 1 in 3D](docs/course3d.png)
+
+| Range with shot readout | Course map |
+|---|---|
+| ![Range view with carry, speed, launch, spin, path and face](docs/range.png) | ![Pine Hollow hole 1 map with scorecard](docs/course.png) |
+
 ## How it works
 
 ```
