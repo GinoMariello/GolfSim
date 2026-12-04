@@ -1,0 +1,5 @@
+Photos: Wikimedia Commons 'Golf club, Callaway(x) X-20 4/8 iron', CC BY-SA 3.0
+Vokey-TourProto.jpg, Vokey-SM6.jpg: Flickr by Yanki01, CC BY 2.0 (via Openverse)
+models/ch_PP-OCRv4_det_infer.onnx: PaddleOCR PP-OCRv4 text detector via RapidOCR/jadonharsh on Hugging Face, Apache-2.0
+models/ch_PP-OCRv4_rec_infer.onnx + ppocr_keys_v1.txt: PaddleOCR PP-OCRv4 recognizer and character list, Apache-2.0
+man-practicing-swing.webm: Wikimedia Commons by Nesnad, CC BY 4.0

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Text detector test</title><body style="background:#111;color:#ddd;font:14px system-ui">
+<p id="s">loading…</p><div id="o" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+<script src="sim.js"></script>
+<script>document.write(`<script src="clubreader.js?t=${Date.now()}"><\/script><script src="textdetect.js?t=${Date.now()}"><\/script>`)</script>
+<script>
+const FILES = (location.hash.slice(1) || 'Vokey-SM6,Vokey-TourProto').split(',').map(f => f + '.jpg');
+window.__go = async () => {
+  const log = [];
+  for (const f of FILES) {
+    const img = new Image(); img.src = 'realclubs/' + f; await new Promise(r => img.onload = r);
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const t0 = performance.now(), boxes = await detectTextTiled(c);
+    const reads = []; window.__crops = [];
+    for (const b of boxes) {
+      const m = 0.25 * Math.min(b.y1 - b.y0, 60), a = Math.max(0, b.x0 - m), bb = Math.max(0, b.y0 - m), w = Math.min(c.width, b.x1 + m) - a, h = Math.min(c.height, b.y1 + m) - bb, up = Math.min(5, Math.max(1, 200 / h));
+      const c2 = document.createElement('canvas'); c2.width = Math.round(w * up); c2.height = Math.round(h * up); const x2 = c2.getContext('2d', { willReadFrequently: true }); x2.imageSmoothingQuality = 'high'; x2.drawImage(c, a, bb, w, h, 0, 0, c2.width, c2.height);
+      const pic = boxPicture(x2.getImageData(0, 0, c2.width, c2.height).data, c2.width, c2.height);
+      c2.style.cssText='height:60px;margin:2px;border:1px solid #555'; (window.__crops ||= []).push(c2); if (pic) { pic.style.cssText='height:60px;margin:2px;background:#fff'; window.__crops.push(pic); } reads.push(pic ? await readBox(pic) : '-');
+    }
+    window.__reads = (window.__reads || {}); window.__reads[f] = reads;
+    x.strokeStyle = 'red'; x.lineWidth = 4; for (const b of boxes) x.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    c.style.width = '380px'; const d = document.createElement('div'); d.append(c, ...(window.__crops || []), `${f}: ${boxes.length} boxes → ${reads.join(' | ')}`); o.append(d);
+    log.push(f + ':' + boxes.length);
+  }
+  s.textContent = 'done ' + log.join(' ');
+};
+</script>

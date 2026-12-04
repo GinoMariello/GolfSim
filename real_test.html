@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Real club test</title><body style="background:#111;color:#ddd;font:14px system-ui">
+<p id="s">loading…</p><div id="o"></div>
+<script src="sim.js"></script><script>document.write(`<script src="clubreader.js?t=${Date.now()}"><\/script>`)</script>
+<script>
+// manual head boxes [x0,y0,x1,y1] in the 1280x960 photos; object = not green (shaft excluded by the box)
+const CASES = [['Vokey-SM6.jpg', [0, 100, 1024, 900], '56 wedge?'], ['Vokey-TourProto.jpg', [60, 150, 880, 900], 'wedge'], ['Callawax-4-III.jpg', [170, 280, 900, 650], '4 Hybrid'], ['Callawax-8-III.jpg', [300, 470, 840, 700], '8 Iron']];
+window.__go = async () => {
+  for (const [f, [x0, y0, x1, y1], want] of CASES) {
+    const img = new Image(); img.src = 'realclubs/' + f; await new Promise(r => img.onload = r);
+    const cw = x1 - x0, ch = y1 - y0, iw = 520, ih = Math.round(iw * ch / cw);
+    const c = document.createElement('canvas'); c.width = iw; c.height = ih; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, x0, y0, cw, ch, 0, 0, iw, ih);
+    const d = x.getImageData(0, 0, iw, ih).data, core = new Uint8Array(iw * ih);
+    for (let i = 0; i < iw * ih; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; core[i] = (g > r * 1.25 && g > b * 1.2) ? 0 : 1; }   // not grass
+    const spots = findMarkSpots(d, iw, ih, core); let got = null;
+    for (const sp of spots) { x.strokeStyle = 'red'; x.lineWidth = 2; x.strokeRect(sp.x0, sp.y0, sp.x1 - sp.x0, sp.y1 - sp.y0); }
+    for (const sp of spots) { const m = Math.max(8, .35 * sp.h), a = Math.max(0, sp.x0 - m), b = Math.max(0, sp.y0 - m), w = Math.min(iw, sp.x1 + m) - a, h = Math.min(ih, sp.y1 + m) - b, up = Math.min(4, Math.max(1, 220 / h));
+      const c2 = document.createElement('canvas'); c2.width = Math.round(w * up); c2.height = Math.round(h * up); const x2 = c2.getContext('2d', { willReadFrequently: true }); x2.drawImage(c, a, b, w, h, 0, 0, c2.width, c2.height);
+      const sc = new Uint8Array(c2.width * c2.height).fill(1), pic = markingPicture(x2.getImageData(0, 0, c2.width, c2.height).data, c2.width, c2.height, sc); got = pic ? await readMarking(pic) : null; if (got) break; }
+    got = got || '(spots: ' + spots.length + ')'; const pic = null;
+    const row = document.createElement('div'); row.append(c, pic || '', `${f}: want ${want} → got ${got}`); row.style.margin = '8px 0'; o.append(row);
+    (window.__res ||= []).push(f + ' → ' + got + (got === want ? ' ✓' : ' ✗'));
+  }
+  s.textContent = 'done: ' + window.__res.join(' | ');
+};
+</script>

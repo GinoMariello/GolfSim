@@ -1,0 +1,118 @@
+// Strike detection for the mat camera. Pure JS (no DOM), runs on small RGBA frames (about 160x120) in well under a millisecond.
+//
+// What counts as a strike: the mat shows a LASTING COLOUR change next to the ball spot (not merely darker: shadows, a passing club
+// and exposure flicker change brightness but not colour), after a burst of motion or after the ball spot itself changed.
+// A practice swing makes the same motion but leaves no colour mark, so it is reported as 'practice' and ignored.
+//
+//   const d = StrikeDet({ W: 160, H: 120, ball: {x, y}, roi: 35 });
+//   d.setBase(px);              // clean mat frame
+//   const ev = d.push(px, tMs); // call per frame; returns null or { type: 'swing' | 'strike' | 'practice', ... }
+//
+// ev.type 'strike' carries ev.mask (Uint8Array W*H of colour-changed pixels) for Sim.analyzeMark(mask, W, H, ball, targetDeg).
+function StrikeDet(opt) {
+  const W = opt.W, H = opt.H, o = Object.assign({
+    ball: { x: W / 2, y: H / 2 }, roi: 35,
+    motionThr: 28,        // brightness change between frames that counts as motion (0-255 scale after gain correction)
+    burst: 0.08,          // share of the zone in motion that starts a swing
+    chromaThr: 9,        // chromaticity distance (x255) from the clean mat that counts as a colour change
+    minLum: 40,           // darker pixels have unreliable colour
+    markMin: 0.012,       // share of the zone that must be changed to call it a mark
+    markMax: 0.35,        // more than this is a shadow or a person, not a mark
+    edgeMax: 0.12,        // a mark sits near the ball; a body or shadow runs out to the edge of the zone
+    nearMax: 0.8,         // the changed area's centre must be within this many roi of the ball
+    fillMin: 0.35,        // the changed blob must fill this much of its bounding box (ellipse-ish, not scattered)
+    sizeMax: 1.5,         // blob width/height limit, in roi
+    lumThr: 26,           // brightness change from the clean mat (after exposure correction) that also counts, for dark-to-light mats
+    useLum: true,
+    persistMs: 160,       // the mark must still be there this long after the motion settles
+    quietMs: 450,         // motion this quiet for this long ends a swing
+    maxSwingMs: 3500,
+    mcMax: 2.0,           // motion history: a pixel that was moving over several recent frames is body/club, not a mark (a mark appears in one jump)
+    mcDecay: 0.9,
+    adapt: 0.04,          // how fast the clean-mat reference follows quiet changes (per frame)
+    slowCore: 0.3,        // slow strikes (chips/putts): share of the ball core that changed from the clean mat
+  }, opt);
+  let clear = 0, lastSc = null, base = null, prevL = null, state = 'idle', tSwing = 0, quietSince = 0, markSince = 0, bestMask = null, bestN = 0, calm = 0;
+  const sampleIdx = [];
+  for (let k = 0; k < 96; k++) sampleIdx.push(((k * 7919) % (W * H)) | 0);       // fixed pseudo-random pixels for exposure tracking
+  const mc = new Float32Array(W * H);                                              // per-pixel recent-motion score (leaky count of moving frames)
+  let bc = null;                                                                   // base chromaticity (r,g as 0-255) and mean brightness per pixel
+  const zr = o.roi * (o.zoneK || 1.15), Z = { x0: Math.max(0, (o.ball.x - zr) | 0), x1: Math.min(W, (o.ball.x + zr) | 0), y0: Math.max(0, (o.ball.y - zr) | 0), y1: Math.min(H, (o.ball.y + zr) | 0) };
+  const median = a => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
+
+  function setBase(px) {
+    base = new Uint8ClampedArray(px); prevL = null; bc = new Float32Array(W * H * 3);
+    for (let i = 0; i < W * H; i++) { const j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1; bc[i * 3] = px[j] * 255 / s; bc[i * 3 + 1] = px[j + 1] * 255 / s; bc[i * 3 + 2] = s / 3; }
+    state = 'idle'; markSince = 0; bestMask = null; bestN = 0; calm = 0; clear = 0; mc.fill(0);
+  }
+
+  // brightness ratio between this frame and the base, from sample pixels outside the zone (auto-exposure and flicker)
+  function gainVs(px) {
+    const r = [];
+    for (const i of sampleIdx) { const x = i % W, y = (i / W) | 0; if (x >= Z.x0 && x < Z.x1 && y >= Z.y0 && y < Z.y1) continue; const b = bc[i * 3 + 2]; if (b > 30) r.push(((px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 3) / b); }
+    return r.length > 8 ? median(r) : 1;
+  }
+
+  // motion / colour-change / ball-core measures for the zone around the ball
+  function scan(px, gain) {
+    let n = 0, moved = 0, marked = 0, coreN = 0, coreCh = 0;
+    const mask = new Uint8Array(W * H), rc = Math.max(3, o.roi * 0.35);
+    for (let y = Z.y0; y < Z.y1; y++) for (let x = Z.x0; x < Z.x1; x++) {
+      const i = y * W + x, j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1, lum = s / 3; n++;
+      const dl = prevL ? Math.abs(lum / gain - prevL[i]) : 0; if (dl > o.motionThr) moved++;
+      mc[i] = mc[i] * o.mcDecay + (dl > o.motionThr * 0.6 ? 1 : 0);
+      const still = dl <= o.motionThr * 0.5 && mc[i] < o.mcMax;                // pixels still moving, or that moved over several recent frames, can't be a mark (club, arms, body)
+      let ch = false;
+      if (lum > o.minLum) ch = Math.abs(px[j] * 255 / s - bc[i * 3]) + Math.abs(px[j + 1] * 255 / s - bc[i * 3 + 1]) > o.chromaThr;
+      if (!ch && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr) ch = true;
+      if (ch && still) { mask[i] = 1; marked++; }
+      const dx = x - o.ball.x, dy = y - o.ball.y;
+      if (dx * dx + dy * dy <= rc * rc) { coreN++; if (ch || Math.abs(lum / gain - bc[i * 3 + 2]) > o.motionThr * 1.2) coreCh++; }
+    }
+    // denoise: keep a changed pixel only if at least 4 of its 8 neighbours changed too, then measure the blob
+    const clean = new Uint8Array(W * H); let cnt = 0, sx = 0, sy = 0, edge = 0, bx0 = W, bx1 = 0, by0 = H, by1 = 0; const er = (Z.x1 - Z.x0) * 0.5 * 0.8, ex = (Z.x0 + Z.x1) / 2, ey = (Z.y0 + Z.y1) / 2;
+    for (let y = Z.y0 + 1; y < Z.y1 - 1; y++) for (let x = Z.x0 + 1; x < Z.x1 - 1; x++) {
+      const i = y * W + x; if (!mask[i]) continue;
+      if (mask[i - 1] + mask[i + 1] + mask[i - W] + mask[i + W] + mask[i - W - 1] + mask[i - W + 1] + mask[i + W - 1] + mask[i + W + 1] < 4) continue;
+      clean[i] = 1; cnt++; sx += x; sy += y; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; if (Math.abs(x - ex) > er || Math.abs(y - ey) > er) edge++;
+    }
+    const near = cnt ? Math.hypot(sx / cnt - o.ball.x, sy / cnt - o.ball.y) / o.roi : 9;
+    return { motion: moved / (n || 1), marked: cnt / (n || 1), mask: clean, core: coreCh / (coreN || 1), edge: cnt ? edge / cnt : 0, near, fill: cnt ? cnt / ((bx1 - bx0 + 1) * (by1 - by0 + 1)) : 0, size: cnt ? Math.max(bx1 - bx0 + 1, by1 - by0 + 1) / o.roi : 0 };
+  }
+
+  function push(px, t) {
+    if (!base) { setBase(px); return null; }
+    const gain = gainVs(px), sc = scan(px, gain); lastSc = sc; const ev = step(t, sc);
+    // between swings the reference follows slow changes (light, a golfer standing still) so only abrupt, lasting, mark-shaped changes count
+    if (state === 'idle' && sc.motion < 0.01 && !(sc.marked > o.markMin && sc.marked < o.markMax && sc.edge < o.edgeMax && sc.near < o.nearMax && sc.fill > o.fillMin && sc.size < o.sizeMax)) {
+      const a = o.adapt;
+      for (let y = Z.y0; y < Z.y1; y++) for (let x = Z.x0; x < Z.x1; x++) { const i = y * W + x, j = i * 4, s3 = px[j] + px[j + 1] + px[j + 2] + 1;
+        bc[i * 3] += (px[j] * 255 / s3 - bc[i * 3]) * a; bc[i * 3 + 1] += (px[j + 1] * 255 / s3 - bc[i * 3 + 1]) * a; bc[i * 3 + 2] += (s3 / 3 / gain - bc[i * 3 + 2]) * a; }
+    }
+    if (!prevL) prevL = new Float32Array(W * H);
+    for (let y = Z.y0; y < Z.y1; y++) for (let x = Z.x0; x < Z.x1; x++) { const i = y * W + x, j = i * 4; prevL[i] = ((px[j] + px[j + 1] + px[j + 2]) / 3) / gain; }
+    return ev;
+  }
+
+  function step(t, sc) {
+    const hasMark = sc.marked > o.markMin && sc.marked < o.markMax && sc.edge < o.edgeMax && sc.near < o.nearMax && sc.fill > o.fillMin && sc.size < o.sizeMax;
+    if (state === 'done') {                                                         // one strike per mark: wait for it to clear (or setBase) before listening again
+      if (!hasMark) { if (++clear >= 15) { state = 'idle'; clear = 0; } } else clear = 0;
+      return null;
+    }
+    if (state === 'idle') {
+      if (sc.motion > o.burst) { state = 'swing'; tSwing = t; quietSince = 0; markSince = 0; bestMask = null; bestN = 0; return { type: 'swing', t }; }
+      // slow strike: the ball spot changed colour from the clean mat and then stayed put
+      if (hasMark && sc.core > o.slowCore && sc.motion < 0.01) { if (++calm >= 4) { calm = 0; state = 'done'; return { type: 'strike', t, mask: sc.mask, slow: true }; } } else calm = 0;
+      return null;
+    }
+    if (hasMark) { markSince ||= t; if (sc.marked * (W * H) > bestN) { bestN = sc.marked * (W * H); bestMask = sc.mask; } } else markSince = 0;
+    if (sc.motion < 0.01) quietSince ||= t; else quietSince = 0;
+    if (markSince && t - markSince >= o.persistMs) { state = 'done'; clear = 0; return { type: 'strike', t, mask: bestMask || sc.mask, slow: false }; }
+    if ((quietSince && t - quietSince > o.quietMs) || t - tSwing > o.maxSwingMs) { state = 'idle'; return { type: 'practice', t }; }
+    return null;
+  }
+
+  return { setBase, push, opt: o, get state() { return state; }, get last() { return lastSc; } };
+}
+if (typeof module !== 'undefined') module.exports = StrikeDet;

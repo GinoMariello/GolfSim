@@ -1,0 +1,128 @@
+<!doctype html><meta charset="utf-8"><title>Strike detector test</title>
+<body style="background:#111;color:#ddd;font:14px system-ui;margin:12px"><p id="s">loading…</p><pre id="o"></pre>
+<script>document.write(`<script src="strikedet.js?t=${Date.now()}"><\/script>`)</script>
+<script>
+// Real swing clips (GolfDB, 160x160, 30 fps, impact frame labelled) with a SIMULATED colour-changing mat painted on at impact.
+// Positives: mark appears at impact. Negatives: same clip, no mark (a practice swing as far as the mat can tell).
+// Perturbations make it harder: exposure flicker + noise, and a moving shadow band.
+const W = 160, H = 120, FPS = 30, BALL = { x: 80, y: 98 };
+const LOOKS = { A: [235, 215, 50, 0.9], B: [245, 245, 245, 0.8], C: [205, 205, 110, 0.35] };          // target colour + strength
+const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const work = cv(W, H), wx = work.getContext('2d', { willReadFrequently: true });
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+async function grab(url, i0, i1) {
+  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = url; await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video ' + url)); });
+  const out = [];
+  for (let i = i0; i <= i1; i++) {
+    v.currentTime = (i + 0.5) / FPS; await new Promise(r => v.onseeked = r);
+    wx.drawImage(v, 0, 0, W, H); out.push(new Uint8ClampedArray(wx.getImageData(0, 0, W, H).data));
+  }
+  return out;
+}
+
+// GolfDB shows broadcast views of golfers, not a mat seen from above. So only the MOVING parts of each clip (club, arms, body) are
+// lifted out and dropped onto a clean mat texture, shifted so the fastest-moving low spot at impact (the club head) lands on the ball.
+// mode 'club': only what is moving this very frame near that spot (club and arms passing through); 'body': everything that moved and stays (harsher).
+let MAT = null;
+function matBg() {
+  if (MAT) return MAT; const r = rng(99), m = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = (y * W + x) * 4, n = (r() - 0.5) * 12, g = 1 + 0.12 * Math.sin(x / 31) * Math.cos(y / 23); m[j] = 55 * g + n; m[j + 1] = 120 * g + n; m[j + 2] = 58 * g + n; m[j + 3] = 255; }
+  return MAT = m;
+}
+function transplant(frames, imp, mode) {
+  const lum = (f, i) => (f[i * 4] * 77 + f[i * 4 + 1] * 150 + f[i * 4 + 2] * 29) >> 8, f0 = frames[0], a = frames[Math.max(1, imp)], b = frames[Math.max(0, imp - 2)];
+  let sx = 0, sy = 0, n = 0;
+  for (let y = (H * 0.35) | 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (Math.abs(lum(a, i) - lum(b, i)) > 30) { sx += x; sy += y; n++; } }
+  const px = n ? sx / n : W / 2, py = n ? sy / n : H * 0.75, dx = Math.round(BALL.x - px), dy = Math.round(BALL.y - py), bg = matBg();
+  return frames.map((f, fi) => {
+    const out = new Uint8ClampedArray(bg), fp = frames[Math.max(0, fi - 1)];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (mode === 'club') { if (Math.hypot(x - px, y - py) > 45 || Math.abs(lum(f, i) - lum(fp, i)) <= 16) continue; }       // only what is moving right now: the club and arms passing through
+      else if (Math.abs(lum(f, i) - lum(f0, i)) <= 28) continue;                                                                // everything that ever moved, and stays
+      const tx = x + dx, ty = y + dy; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue; const j = (ty * W + tx) * 4; out[j] = f[i * 4]; out[j + 1] = f[i * 4 + 1]; out[j + 2] = f[i * 4 + 2];
+    }
+    return out;
+  });
+}
+
+function variant(frames, impactIdx, look, perturb, seed) {
+  const r = rng(seed), out = [];
+  for (let i = 0; i < frames.length; i++) {
+    const px = new Uint8ClampedArray(frames[i]);
+    if (look && i > impactIdx) {                                                    // the mark: soft ellipse in front of the ball, stays (fade is far slower than the clip)
+      const [tr, tg, tb, k] = LOOKS[look], cx = BALL.x + 2, cy = BALL.y + 4, ax = 13, ay = 6;
+      for (let y = (cy - ay - 2) | 0; y < cy + ay + 2; y++) for (let x = (cx - ax - 2) | 0; x < cx + ax + 2; x++) {
+        const d = ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2; if (d > 1) continue; const w = k * Math.min(1, (1 - d) * 4), j = (y * W + x) * 4;
+        px[j] += (tr - px[j]) * w; px[j + 1] += (tg - px[j + 1]) * w; px[j + 2] += (tb - px[j + 2]) * w;
+      }
+    }
+    if (perturb === 'flicker' || perturb === 'shadow') {
+      const g = 1 + 0.06 * Math.sin(2 * Math.PI * i / (0.9 * FPS)) + (r() - 0.5) * 0.04;
+      for (let j = 0; j < px.length; j += 4) { const n = (r() + r() - 1) * 6; px[j] = px[j] * g + n; px[j + 1] = px[j + 1] * g + n; px[j + 2] = px[j + 2] * g + n; }
+    }
+    if (perturb === 'shadow') {                                                     // a person's shadow sweeping across the mat during the swing
+      const f = (i - 20) / 70; if (f > 0 && f < 1) { const cx = -30 + f * 220; for (let y = 0; y < H; y++) for (let x = Math.max(0, (cx - 14) | 0); x < Math.min(W, cx + 14); x++) { const j = (y * W + x) * 4; px[j] *= 0.55; px[j + 1] *= 0.55; px[j + 2] *= 0.55; } }
+    }
+    out.push(px);
+  }
+  return out;
+}
+
+function runDet(seq, cfg) {
+  const d = StrikeDet(Object.assign({ W, H, ball: BALL, roi: 22 }, cfg)); d.setBase(seq[0]);
+  const ev = []; const t0 = performance.now();
+  for (let i = 1; i < seq.length; i++) { const e = d.push(seq[i], i * 1000 / FPS); if (e) ev.push({ type: e.type, i }); }
+  return { ev, ms: performance.now() - t0, n: seq.length - 1 };
+}
+
+window.__clips = null;
+window.__run = async (cfg = {}, max = 99) => {
+  const labels = await (await fetch('golfdb/labels.json')).json(), rows = [], t00 = performance.now();
+  let k = 0;
+  for (const l of labels.slice(0, max)) {
+    const i0 = Math.max(0, l.impact - 75), i1 = Math.min(l.frames + 10, l.impact + 45), frames = await grab('golfdb/h264/' + l.file, i0, i1), imp = l.impact - i0;
+    for (const mode of ['club', 'body']) { const scene = transplant(frames, imp, mode);
+      for (const perturb of ['clean', 'flicker', 'shadow']) for (const look of ['A', 'B', 'C', null]) {
+        const res = runDet(variant(scene, imp, look, perturb, l.id * 7 + k++), cfg), strikes = res.ev.filter(e => e.type === 'strike');
+        const first = strikes[0], delay = first ? (first.i - imp) * 1000 / FPS : null;
+        rows.push({ id: l.id, view: l.view, club: l.club, mode, look: look || 'none', perturb, strike: !!first, early: first && first.i < imp, delay, nStrikes: strikes.length, ms: res.ms / res.n });
+      } }
+    document.getElementById('s').textContent = `${rows.length / 24 | 0}/${Math.min(max, labels.length)} clips (${((performance.now() - t00) / 1000) | 0}s)`;
+  }
+  window.__rows = rows; summarize(rows);
+};
+
+// Parameter sweep: every config runs on every clip/variant; prints a ranked table.
+window.__sweep = async (cfgs, max = 99) => {
+  const labels = await (await fetch('golfdb/labels.json')).json(), agg = cfgs.map(() => ({ A: 0, B: 0, C: 0, fp: 0, early: 0, n: 0, nn: 0 })); let k = 0, c = 0;
+  for (const l of labels.slice(0, max)) {
+    const i0 = Math.max(0, l.impact - 75), i1 = Math.min(l.frames + 10, l.impact + 45), frames = await grab('golfdb/h264/' + l.file, i0, i1), imp = l.impact - i0;
+    const scene = transplant(frames, imp, window.SWEEP_MODE || 'club');
+    for (const perturb of ['clean', 'flicker', 'shadow']) for (const look of ['A', 'B', 'C', null]) {
+      const seq = variant(scene, imp, look, perturb, l.id * 7 + k++);
+      cfgs.forEach((cfg, ci) => { const res = runDet(seq, cfg), first = res.ev.find(e => e.type === 'strike'), a = agg[ci];
+        if (look) { a.n++; if (first && first.i >= imp) a[look]++; if (first && first.i < imp) a.early++; } else { a.nn++; if (first) a.fp++; } });
+    }
+    document.getElementById('s').textContent = `sweep ${++c}/${Math.min(max, labels.length)}`;
+  }
+  const out = cfgs.map((cfg, i) => { const a = agg[i], per = a.n / 3; return { cfg, A: a.A / (a.n / 3 / 1) , det: (a.A + a.B + a.C) / a.n, fp: a.fp / a.nn, early: a.early / a.n, a }; });
+  out.forEach(o => { const a = o.a, m = a.n / 3; o.Ar = (a.A / m).toFixed(2); o.Br = (a.B / m).toFixed(2); o.Cr = (a.C / m).toFixed(2); o.score = (o.det - 1.5 * o.fp - o.early).toFixed(3); });
+  out.sort((x, y) => y.score - x.score);
+  window.__sweepOut = out; const txt = out.map(o => `${o.score}  A ${o.Ar} B ${o.Br} C ${o.Cr}  fp ${o.fp.toFixed(2)} early ${o.early.toFixed(2)}  ${JSON.stringify(o.cfg)}`).join('\n');
+  document.getElementById('o').textContent = txt; window.__summaryText = txt;
+};
+
+function summarize(rows) {
+  const g = {}, ms = rows.map(r => r.ms).sort((a, b) => a - b);
+  for (const r of rows) { const key = `${r.mode}/${r.look}/${r.perturb}`; (g[key] ||= []).push(r); }
+  let txt = 'mode/look/perturb  n  detected  early  medDelay(ms)  falsePos\n';
+  for (const key of Object.keys(g).sort()) {
+    const a = g[key], det = a.filter(r => r.strike && !r.early).length, early = a.filter(r => r.early).length, fp = a.filter(r => r.strike).length, ds = a.filter(r => r.delay != null && !r.early).map(r => r.delay).sort((x, y) => x - y);
+    txt += `${key.padEnd(18)} ${String(a.length).padStart(2)}  ${key.split('/')[1] === 'none' ? '   -    ' : String(det).padStart(5) + '   '} ${String(early).padStart(4)}   ${ds.length ? String(Math.round(ds[ds.length >> 1])).padStart(6) : '     -'}        ${key.split('/')[1] === 'none' ? fp : '-'}\n`;
+  }
+  txt += `\nms per frame: median ${ms[ms.length >> 1].toFixed(3)}  p95 ${ms[(ms.length * 0.95) | 0].toFixed(3)}  max ${ms[ms.length - 1].toFixed(3)}`;
+  document.getElementById('o').textContent = txt; window.__summaryText = txt;
+}
+</script>

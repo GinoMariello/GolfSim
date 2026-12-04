@@ -1,0 +1,5 @@
+.DS_Store
+.claude/
+# GolfDB clips/labels: research-only data, private testing only (see README)
+golfdb/*
+!golfdb/CREDITS.txt

@@ -1,0 +1,1 @@
+GolfDB (McNally et al., CVPRW 2019): labels from github.com/wmcnally/golfdb, videos_160.zip from authors' Google Drive. Code CC BY-NC 4.0; clips originate from YouTube; private testing only.
