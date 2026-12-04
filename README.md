@@ -61,6 +61,8 @@ Test pages (open the same way): `strike_test.html` (strike detector), `club_test
 
 ## Credits and licenses
 
+GolfSim's own code is MIT licensed (see `LICENSE`). The third-party material below keeps its own licenses.
+
 - `models/`: PaddleOCR PP-OCRv4 detector, recognizer and key list (Apache-2.0).
 - `realclubs/`: test photos and a clip under CC BY-SA 3.0, CC BY 2.0 and CC BY 4.0. Authors and licenses are in `realclubs/CREDITS.txt`.
 - `golfdb/CREDITS.txt`: GolfDB credit.
