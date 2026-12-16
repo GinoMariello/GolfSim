@@ -265,7 +265,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <script src="sim.js"></script>
 <script src="strikedet.js?v=shadow2"></script>
 <script src="overhead.js?v=track3"></script>
-<script src="camera-tools.js?v=1"></script>
+<script src="camera-tools.js?v=edges2"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="courses.js"></script>
@@ -419,14 +419,11 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       taps.push({x:(e.clientX-r.left)*video.videoWidth/r.width,y:(e.clientY-r.top)*video.videoHeight/r.height});
       if(taps.length<prompts.length){ statusEl.textContent=prompts[taps.length]; draw(); return; }
       try {
-        plane=position.value==='angled'?Overhead.angled(...taps):Overhead.calibration(...taps);
-        if(plane.angled){
-          const detected=findMat(video);
-          const short=Math.min(...plane.outline.map((p,i)=>{
-            const q=plane.outline[(i+1)%4];return Math.hypot(p.x-q.x,p.y-q.y);
-          }));
-          uncertain=!detected||plane.outline.some(p=>Math.min(...detected.map(q=>Math.hypot(p.x-q.x,p.y-q.y)))>Math.max(3,short*.035));
-        }
+        if(position.value==='angled'){
+          const fitted=refineCorners(video,taps.slice(0,4));
+          uncertain=!fitted;
+          plane=Overhead.angled(...(fitted||taps.slice(0,4)),taps[4]);
+        }else plane=Overhead.calibration(...taps);
         taps=null; ball={x:W/2,y:H/2}; reset();
       } catch(err) { taps=[]; statusEl.textContent=err.message+' '+prompts[0]; }
       if(file){draw();updatePlayback(); if(plane) statusEl.textContent='Calibrated. Select the club and start analysis.';}
@@ -514,7 +511,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
           (fps<55?' · Fast swings may be missed.':'')+(wake?'':' · Keep screen awake.');
       }
       if(now-lastReport>=(file?250:500)){
-        guide.textContent=setupCheck(video,plane,fps)+(plane && uncertain?' · Verify corners manually':'');
+        guide.textContent=setupCheck(video,plane,fps)+(plane?.angled?(uncertain?' · Manual corners only. Check the outline or retap in better light.':' · Aligned to mat edges'):'');
         if(!publish)lastReport=now;
       }
       // Measure speed on every delivered frame. Persistent mat changes and

@@ -99,3 +99,67 @@ function playImpact(el,frames){
   }
   el.querySelector('button').onclick=()=>show(0);show(0);
 }
+
+// Fit all four physical boundaries in source pixels. Tap order supplies
+// orientation only. Never move the ball spot or infer scale from swing speed.
+function refineCorners(video,corners){
+  const canvas=document.createElement('canvas'),w=canvas.width=video.videoWidth,h=canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(video,0,0,w,h);
+  const px=ctx.getImageData(0,0,w,h).data;
+  const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+  const shortest=Math.min(...corners.map((p,i)=>distance(p,corners[(i+1)%4])));
+  const radius=Math.min(32,Math.max(9,Math.round(shortest*.16)));
+  const lines=[];
+  for(let i=0;i<4;i++){
+    const a=corners[i],b=corners[(i+1)%4],length=distance(a,b);
+    if(length<32)return null;
+    const dx=(b.x-a.x)/length,dy=(b.y-a.y)/length;
+    const samples=[];
+    for(let j=0;j<41;j++){
+      const u=length*(.14+.72*j/40);
+      const at=v=>{
+        const x=Math.floor(a.x+dx*u-dy*v),y=Math.floor(a.y+dy*u+dx*v);
+        return x<0||y<0||x>=w||y>=h?-1:4*(y*w+x);
+      };
+      let peak=0,offset=0;
+      const strengths=[];
+      for(let v=-radius;v<=radius;v++){
+        const p=at(v-1.5),q=at(v+1.5);
+        const contrast=p<0||q<0?0:Math.hypot(px[p]-px[q],px[p+1]-px[q+1],px[p+2]-px[q+2]);
+        strengths.push(contrast);
+        if(contrast>peak){peak=contrast;offset=v;}
+      }
+      if(peak<16 || Math.abs(offset)>=radius-1)continue;
+      let weight=0,sum=0;
+      for(let v=offset-2;v<=offset+2;v++){
+        const s=strengths[v+radius];weight+=s;sum+=s*v;
+      }
+      samples.push({u,v:sum/weight});
+    }
+    // A robust slope estimate keeps a logo, grass tuft or shadow edge
+    // from pulling the whole side away from the mat.
+    if(samples.length<25)return null;
+    const median=arr=>arr.sort((a,b)=>a-b)[Math.floor(arr.length/2)];
+    const slopes=[];
+    for(const p of samples)for(const q of samples)if(q.u-p.u>length*.25)slopes.push((q.v-p.v)/(q.u-p.u));
+    const slope=median(slopes),bias=median(samples.map(p=>p.v-slope*p.u));
+    const good=samples.filter(p=>Math.abs(p.v-slope*p.u-bias)<1.8);
+    if(good.length<28 || good.at(-1).u-good[0].u<length*.55)return null;
+    const mean=k=>good.reduce((s,p)=>s+p[k],0)/good.length;
+    const U=mean('u'),V=mean('v');
+    const m=good.reduce((s,p)=>s+(p.u-U)*(p.v-V),0)/good.reduce((s,p)=>s+(p.u-U)**2,0);
+    const c=V-m*U;
+    lines.push({x:a.x-c*dy,y:a.y+c*dx,dx:dx-m*dy,dy:dy+m*dx});
+  }
+  const fitted=[];
+  for(let i=0;i<4;i++){
+    const a=lines[i],b=lines[(i+3)%4],det=a.dx*b.dy-a.dy*b.dx;
+    if(Math.abs(det)<.35)return null;
+    const t=((b.x-a.x)*b.dy-(b.y-a.y)*b.dx)/det;
+    const p={x:a.x+t*a.dx,y:a.y+t*a.dy};
+    if(!(p.x>0&&p.x<w&&p.y>0&&p.y<h)||distance(p,corners[i])>radius*1.5)return null;
+    fitted.push(p);
+  }
+  return fitted;
+}
