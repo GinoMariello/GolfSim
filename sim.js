@@ -64,9 +64,31 @@ const Sim = (() => {
     const ang = 0.5 * Math.atan2(2 * xy, xx - yy); // principal axis
     let a = [Math.cos(ang), Math.sin(ang)];
     if (a[0] * t[0] + a[1] * t[1] < 0) a = [-a[0], -a[1]];
-    const path = Math.atan2(a[0] * l[0] + a[1] * l[1], a[0] * t[0] + a[1] * t[1]) * 180 / Math.PI;
+    let path = Math.atan2(a[0] * l[0] + a[1] * l[1], a[0] * t[0] + a[1] * t[1]) * 180 / Math.PI;
     const d = [cx - ball.x, cy - ball.y];
-    return { n, along: d[0] * t[0] + d[1] * t[1], lat: d[0] * l[0] + d[1] * l[1], path, cx, cy };
+    // Face relative to path. The swept head leaves a stripe: its long sides run along the path, its leading/trailing edges lie along the
+    // face line. Fit the sides to correct the path direction (the principal axis is pulled by slanted ends), then fit the end slant in that frame:
+    // faceRel = face - path (deg), null when the mark is too round or too small to read.
+    const ev1 = (xx + yy) / 2, ev2 = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy), elong = Math.sqrt((ev1 + ev2) / Math.max(1e-6, ev1 - ev2));
+    const slope = (pts) => { let sv = 0, su = 0, svv = 0, svu = 0; const m = pts.length, a0 = 0; for (const [v, u] of pts) { sv += v; su += u; svv += v * v; svu += v * u; } const den = m * svv - sv * sv; return den ? (m * svu - sv * su) / den : 0; };
+    const bins = (phi, along) => {                                              // 1 px bins across (along=false: by v, extent in u) or along (by u, extent in v)
+      const c = [Math.cos(phi), Math.sin(phi)], cols = new Map();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) {
+        const dx = x - cx, dy = y - cy, u = dx * c[0] + dy * c[1], v = -dx * c[1] + dy * c[0], k = Math.round(along ? u : v), q = along ? v : u, e = cols.get(k);
+        if (!e) cols.set(k, [q, q, 1]); else { if (q < e[0]) e[0] = q; if (q > e[1]) e[1] = q; e[2]++; }
+      }
+      const all = [...cols.entries()].filter(([, e]) => e[2] >= 3); if (!all.length) return all;
+      const ks = all.map(([k]) => k), lo = Math.min(...ks), hi = Math.max(...ks), mid = (lo + hi) / 2, half = (hi - lo) / 2 * (along ? 0.6 : 0.8);   // central part only: the slanted ends truncate the side edges, the corners blur the end edges
+      return all.filter(([k]) => Math.abs(k - mid) <= half);
+    };
+    let phi = ang, faceRel = null; if (Math.cos(phi) * t[0] + Math.sin(phi) * t[1] < 0) phi += Math.PI;
+    if (elong >= 1.8) {
+      for (let it = 0; it < 3; it++) { const b = bins(phi, true); if (b.length < 5) break; phi += Math.atan((slope(b.map(([u, e]) => [u, e[0]])) + slope(b.map(([u, e]) => [u, e[1]]))) / 2); }
+      const b = bins(phi, false);
+      if (b.length >= 5) faceRel = Math.max(-25, Math.min(25, -Math.atan((slope(b.map(([v, e]) => [v, e[0]])) + slope(b.map(([v, e]) => [v, e[1]]))) / 2) * 180 / Math.PI));
+      const c = [Math.cos(phi), Math.sin(phi)]; path = Math.atan2(c[0] * l[0] + c[1] * l[1], c[0] * t[0] + c[1] * t[1]) * 180 / Math.PI;
+    }
+    return { n, along: d[0] * t[0] + d[1] * t[1], lat: d[0] * l[0] + d[1] * l[1], path, faceRel, cx, cy };
   }
 
   // swing: {club, speedMph, path, face, along, lat} where along/lat are in ROI radii (from analyzeMark / roi).
@@ -84,22 +106,25 @@ const Sim = (() => {
 
   // Ball flight with drag + Magnus lift. x right, y toward target, z up (meters). Returns yards.
   // ground(xYd, yYd): terrain height in yards relative to the launch spot (default flat). The ball lands where it meets it.
-  function fly({ ballSpeed, launch, spin, startDir, tilt }, ground = () => 0) {
-    const rho = 1.225, r = 0.02135, A = Math.PI * r * r, m = 0.04593, g = 9.81, dt = 0.005;
+  // env: { windMph, windDir (deg the wind blows toward: 0 = tailwind, 90 = to the right), rho (kg/m³; thinner air at altitude/heat) }.
+  // Drag and lift act on velocity relative to the air, so headwinds cost carry and crosswinds push the ball sideways.
+  function fly({ ballSpeed, launch, spin, startDir, tilt }, ground = () => 0, env = {}) {
+    const rho = env.rho || 1.225, r = 0.02135, A = Math.PI * r * r, m = 0.04593, g = 9.81, dt = 0.005;
     const v0 = ballSpeed * 0.44704, el = launch * Math.PI / 180, hd = startDir * Math.PI / 180;
     let v = [v0 * Math.cos(el) * Math.sin(hd), v0 * Math.cos(el) * Math.cos(hd), v0 * Math.sin(el)];
     let p = [0, 0, 0], w = spin * 2 * Math.PI / 60;
     const ti = tilt * Math.PI / 180;
     const ax = [Math.cos(hd) * Math.cos(ti), -Math.sin(hd) * Math.cos(ti), -Math.sin(ti)]; // spin axis
+    const wd = (env.windDir || 0) * Math.PI / 180, wm = (env.windMph || 0) * 0.44704, wv = [wm * Math.sin(wd), wm * Math.cos(wd), 0];
     const pts = [[0, 0, 0]];
     let apex = 0, t = 0;
     const Y = 1.09361;
     while (t < 15) {
-      const s = Math.hypot(...v), S = r * w / s;
+      const u = v.map((c, i) => c - wv[i]), s = Math.hypot(...u), S = r * w / s;   // u = ball velocity through the air
       const Cd = 0.2 + 0.25 * S, Cl = Math.min(0.42, 2.6 * S - 3.4 * S * S);   // fitted: irons peak 25–35 yd and land at 44–50°
-      const cr = [ax[1] * v[2] - ax[2] * v[1], ax[2] * v[0] - ax[0] * v[2], ax[0] * v[1] - ax[1] * v[0]];
+      const cr = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
       const cn = Math.hypot(...cr) || 1, k = 0.5 * rho * A * s * s / m;
-      for (let i = 0; i < 3; i++) v[i] += (-k * Cd * v[i] / s + k * Cl * cr[i] / cn - (i === 2 ? g : 0)) * dt;
+      for (let i = 0; i < 3; i++) v[i] += (-k * Cd * u[i] / s + k * Cl * cr[i] / cn - (i === 2 ? g : 0)) * dt;
       for (let i = 0; i < 3; i++) p[i] += v[i] * dt;
       w *= 1 - dt / 25; t += dt;
       apex = Math.max(apex, p[2]);

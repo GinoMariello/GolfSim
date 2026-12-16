@@ -192,6 +192,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
     <details class="card">
       <summary>Calibration</summary>
       <label class="knob">Your speed vs average <output id="oSpeedPct">100%</output><input type="range" id="kSpeedPct" min="60" max="140" value="100"></label>
+      <label class="knob">Wind speed <output id="oWindMph">0 mph</output><input type="range" id="kWindMph" min="0" max="40" value="0"></label>
+      <label class="knob">Wind blows toward <output id="oWindDir">0° tail</output><input type="range" id="kWindDir" min="-180" max="180" step="15" value="0"></label>
       <label class="knob">Sensor: mph per 100°/s <output id="oSensorK">9.0</output><input type="range" id="kSensorK" min="4" max="16" step="0.1" value="9"></label>
       <label class="knob">Face follows path <output id="oFaceRatio">0.6</output><input type="range" id="kFaceRatio" min="0" max="1" step="0.05" value="0.6"></label>
       <label class="knob">Target direction on video <output id="oTarget">0°</output><input type="range" id="kTarget" min="-180" max="180" value="0"></label>
@@ -250,6 +252,7 @@ for (const c of Object.keys(Courses.COURSES)) Courses.COURSES[c].holes.forEach((
 const $ = id => document.getElementById(id);
 const PREFIX = 'matrange-v1-';
 const knob = id => +$(id).value;
+const env = () => ({ windMph: knob('kWindMph'), windDir: knob('kWindDir') });   // wind relative to the shot line: 0 = tailwind, 90 = to the right
 
 // ---------- mat camera: finds impact + the color mark ----------
 // ponytail: frame-difference vs a "clean mat" reference; assumes the mark stays until the next swing.
@@ -315,8 +318,8 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     base = px.slice(); det.setBase(base);                                     // the mark becomes the new "clean" mat
     if (m.n < 15) { statusEl.textContent = 'Mark too small to read, ignored'; return; }
     lastMark = m;
-    statusEl.textContent = 'Read the mark: path ' + m.path.toFixed(1) + '°';
-    onReading({ type: 'cam', t: tImpact, mark: { path: m.path, along: m.along / roi, lat: m.lat / roi } });
+    statusEl.textContent = 'Read the mark: path ' + m.path.toFixed(1) + '°' + (m.faceRel === null ? '' : ', face ' + (m.faceRel >= 0 ? '+' : '') + m.faceRel.toFixed(1) + '° to path');
+    onReading({ type: 'cam', t: tImpact, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
   }
 
   function draw() {
@@ -444,12 +447,14 @@ function finishShot() {
     ? peak / 100 * knob('kSensorK')
     : c.speed * knob('kSpeedPct') / 100);
   const path = Math.max(-20, Math.min(20, avg('path')));
-  const face = path * knob('kFaceRatio'); // ponytail: estimated; replace with a real face read once we've seen your mat's mark
+  // Face: read from the mark's end slant when a camera could (face = path + face-to-path); otherwise estimated from the path.
+  const faceReads = marks.map(m => m.faceRel).filter(v => Number.isFinite(v));
+  const face = faceReads.length ? Math.max(-20, Math.min(20, path + faceReads.reduce((s, v) => s + v, 0) / faceReads.length)) : path * knob('kFaceRatio');
   const L = Sim.launch({ club, speedMph, path, face, along: avg('along'), lat: avg('lat') });
   const onCourse = mode === 'course' && round && !round.done;
   if (mode === 'course' && !onCourse) return;
   if (onCourse) L.ballSpeed *= Courses.LIE_SPEED[round.lie] ?? 1;
-  const flight = onCourse ? Sim.fly(L, Courses.shotGround(round, aim)) : Sim.fly(L);   // on a course the ball lands on the real terrain
+  const flight = onCourse ? Sim.fly(L, Courses.shotGround(round, aim), env()) : Sim.fly(L, undefined, env());   // on a course the ball lands on the real terrain
   shot = { ...L, ...flight, path, face, along: avg('along'), lat: avg('lat'), marked: marks.length };
   $('shotSource').textContent = [
     peak ? 'Speed from swing sensor' : 'Speed from club average × your %',
@@ -467,7 +472,7 @@ function finishShot() {
 // ---------- course play ----------
 let mode = 'range', round = null, aim = 0, scores = [], view = null;
 const CLUB_ORDER = Object.keys(Sim.CLUBS);
-const carryOf = club => Sim.fly(Sim.launch({ club, speedMph: Sim.CLUBS[club].speed * knob('kSpeedPct') / 100 })).carry;
+const carryOf = club => Sim.fly(Sim.launch({ club, speedMph: Sim.CLUBS[club].speed * knob('kSpeedPct') / 100 }), undefined, env()).carry;
 
 function setMode(m) {
   mode = m;
@@ -692,7 +697,7 @@ function drawRange(prog = 1) {
 }
 
 function bindKnobs() {
-  const fmt = { kSpeedPct: v => v + '%', kSensorK: v => (+v).toFixed(1), kFaceRatio: v => (+v).toFixed(2), kTarget: v => v + '°', kRoi: v => v, kThr: v => v };
+  const fmt = { kSpeedPct: v => v + '%', kSensorK: v => (+v).toFixed(1), kFaceRatio: v => (+v).toFixed(2), kTarget: v => v + '°', kRoi: v => v, kThr: v => v, kWindMph: v => v + ' mph', kWindDir: v => v + '°' + (+v === 0 ? ' tail' : Math.abs(v) === 180 ? ' head' : v > 0 ? ' right' : ' left') };
   for (const id in fmt) {
     const el = $(id), out = $('o' + id.slice(1));
     try { const s = localStorage.getItem('mr-' + id); if (s !== null) el.value = s; } catch {}
