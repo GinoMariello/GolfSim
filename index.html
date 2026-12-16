@@ -57,6 +57,8 @@ select, input[type=text] { background: var(--turf-2); border: 1px solid var(--li
 .viewwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #viewToggle, #camToggle { position: absolute; top: 10px; right: 10px; z-index: 1; font: 700 16px var(--display); letter-spacing: .08em; background: #0d1a14cc; }
 #camToggle { right: 70px; }
+#windHud { position: absolute; top: 10px; left: 10px; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: #0d1a14cc; font: 600 13px var(--mono); color: var(--flag); pointer-events: none; }
+#windHud span { display: inline-block; font-size: 22px; line-height: 1; }
 #holeGuide { margin: 0; font-size: 13px; color: var(--chalk); }
 .side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .card { background: var(--turf); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
@@ -139,6 +141,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
     <canvas id="range3d" aria-label="3D view of the hole" hidden></canvas>
     <button id="viewToggle" hidden>3D</button>
     <button id="camToggle" hidden>Cam: Behind</button>
+    <div id="windHud" hidden><span id="windArrow">↑</span><b id="windTxt"></b></div>
   </div>
   <div class="side">
     <div class="card">
@@ -254,7 +257,8 @@ for (const c of Object.keys(Courses.COURSES)) Courses.COURSES[c].holes.forEach((
 const $ = id => document.getElementById(id);
 const PREFIX = 'matrange-v1-';
 const knob = id => +$(id).value;
-const env = () => ({ windMph: knob('kWindMph'), windDir: knob('kWindDir'),
+// Range: wind is relative to the shot line. Course: it's fixed to the hole (0 = toward the green), so it's turned into the shot frame by the aim.
+const env = () => ({ windMph: knob('kWindMph'), windDir: knob('kWindDir') - (mode === 'course' && round ? aim : 0),
   rho: 1.225 * Math.exp(-knob('kAltFt') * 0.3048 / 8434) * 288.15 / ((knob('kTempF') - 32) * 5 / 9 + 273.15) });   // standard atmosphere, 15°C at sea level = 1.225   // wind relative to the shot line: 0 = tailwind, 90 = to the right
 
 // ---------- mat camera: finds impact + the color mark ----------
@@ -667,6 +671,9 @@ function drawRange(prog = 1) {
   $('viewToggle').hidden = mode !== 'course';
   $('viewToggle').textContent = use3d ? '2D' : '3D';
   $('camToggle').hidden = !in3d;
+  { const e = knob('kWindMph'), on = mode === 'course' && round && e > 0;   // course wind HUD: arrow turned into the screen frame (3D looks along the aim; the map has the hole direction up)
+    $('windHud').hidden = !on;
+    if (on) { $('windArrow').style.transform = `rotate(${knob('kWindDir') - (in3d ? aim : 0)}deg)`; $('windTxt').textContent = e + ' mph'; } }
   cv.hidden = in3d; $('range3d').hidden = !in3d;
   if (in3d) return View3D.render(Courses, round, aim, carryOf($('club').value), prog);
   cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
@@ -709,7 +716,7 @@ function bindKnobs() {
   for (const id in fmt) {
     const el = $(id), out = $('o' + id.slice(1));
     try { const s = localStorage.getItem('mr-' + id); if (s !== null) el.value = s; } catch {}
-    const upd = () => { out.textContent = fmt[id](el.value); try { localStorage.setItem('mr-' + id, el.value); } catch {} };
+    const upd = () => { out.textContent = fmt[id](el.value); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (/^k(Wind|Temp|Alt)/.test(id) && mode === 'course' && round) drawRange(); };
     el.oninput = upd; upd();
   }
 }
