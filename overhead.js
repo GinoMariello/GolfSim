@@ -1,4 +1,4 @@
-// Orthographic overhead camera. All tracking coordinates are mat-plane metres.
+// Overhead and perspective camera calibration. All tracking coordinates are mat-plane metres.
 const Overhead = (() => {
   const length = 16 * 0.0254, width = 12 * 0.0254;
   function calibration(a,b,ball) {
@@ -21,6 +21,72 @@ const Overhead = (() => {
       return ctx.getImageData(0,0,w,h).data;
     }
     return {point,render,ppm,outline:[[0,-1],[1,-1],[1,1],[0,1]].map(([u,v])=>point(u*length-along,v*width/2-across))};
+  }
+
+  // Two rear corners, then the target corner adjacent to the second tap,
+  // then the remaining target corner. Either winding is accepted.
+  function angled(rear1,rear2,front2,front1,ball) {
+    let corners=[rear1,front1,front2,rear2];
+    const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+    if(cross(...corners)<0) corners.reverse();
+    for(let i=0;i<4;i++){
+      const p=corners[i], q=corners[(i+1)%4], r=corners[(i+2)%4];
+      if(cross(p,q,r)<=0) throw Error('Corners crossed. Follow the edge of the mat in order.');
+      if(Math.hypot(q.x-p.x,q.y-p.y)<40) throw Error('Mat too small or too tilted. Move closer or higher.');
+      if(cross(p,q,ball)<0) throw Error('Ball spot must be inside the mat.');
+    }
+    // Unit square to image homography. The final row describes perspective.
+    const [a,b,c,d]=corners;
+    const dx=b.x-c.x, dy=b.y-c.y, ex=d.x-c.x, ey=d.y-c.y;
+    const sx=a.x-b.x+c.x-d.x, sy=a.y-b.y+c.y-d.y;
+    const det=dx*ey-ex*dy;
+    const g=(sx*ey-ex*sy)/det, h=(dx*sy-sx*dy)/det;
+    const A=b.x*(1+g)-a.x, B=d.x*(1+h)-a.x;
+    const D=b.y*(1+g)-a.y, E=d.y*(1+h)-a.y;
+    // Invert at the user-selected ball spot so both sampling grids share an origin.
+    const xx=A-ball.x*g, xy=B-ball.x*h, yx=D-ball.y*g, yy=E-ball.y*h;
+    const x0=ball.x-a.x, y0=ball.y-a.y, div=xx*yy-xy*yx;
+    const u0=(x0*yy-y0*xy)/div, v0=(xx*y0-yx*x0)/div;
+    const z0=1+g*u0+h*v0;
+    if(!Number.isFinite(z0) || z0<=0 || (Math.abs(g)*1.25/length+Math.abs(h)*0.3125/width)>0.82*z0)
+      throw Error('Perspective too steep for tracking. Move higher or retap the exact corners.');
+    function point(x,y) {
+      const u=u0+x/length, v=v0+y/width, z=1+g*u+h*v;
+      return {x:(A*u+B*v+a.x)/z,y:(D*u+E*v+a.y)/z};
+    }
+
+    // Precompute inverse sampling for each output grid. Downsample a crop
+    // before reading pixels so a high-resolution camera needn't copy full frames.
+    const maps=new Map();
+    function grid(w,h,rate){
+      const edge=[-1,1].flatMap(i=>[-1,1].map(j=>point(i*w/(2*rate),j*h/(2*rate))));
+      const left=Math.floor(Math.min(...edge.map(p=>p.x)))-1;
+      const top=Math.floor(Math.min(...edge.map(p=>p.y)))-1;
+      const sw=Math.ceil(Math.max(...edge.map(p=>p.x)))-left+1;
+      const sh=Math.ceil(Math.max(...edge.map(p=>p.y)))-top+1;
+      const k=Math.min(1,2*Math.max(w,h)/Math.max(sw,sh));
+      const cw=Math.ceil(sw*k), ch=Math.ceil(sh*k);
+      const indices=new Uint32Array(w*h);
+      for(let i=0;i<indices.length;i++){
+        const p=point((i%w+0.5-w/2)/rate,(Math.floor(i/w)+0.5-h/2)/rate);
+        indices[i]=Math.floor((p.y-top)*ch/sh)*cw+Math.floor((p.x-left)*cw/sw);
+      }
+      const canvas=document.createElement('canvas');
+      canvas.width=cw;canvas.height=ch;
+      return {left,top,sw,sh,cw,ch,indices,output:new Uint32Array(w*h),
+        source:canvas.getContext('2d',{willReadFrequently:true})};
+    }
+    function render(ctx,video,rate){
+      if(!maps.has(ctx)) maps.set(ctx,grid(ctx.canvas.width,ctx.canvas.height,rate));
+      const m=maps.get(ctx);
+      ctx=m.source;
+      ctx.clearRect(0,0,m.cw,m.ch);
+      ctx.drawImage(video,m.left,m.top,m.sw,m.sh,0,0,m.cw,m.ch);
+      const pixels=new Uint32Array(ctx.getImageData(0,0,m.cw,m.ch).data.buffer);
+      for(let i=0;i<m.indices.length;i++) m.output[i]=pixels[m.indices[i]];
+      return new Uint8ClampedArray(m.output.buffer);
+    }
+    return {point,render,outline:corners,angled:true};
   }
 
   // Optical marker or a compact dark head against the clean reference.
@@ -80,6 +146,6 @@ const Overhead = (() => {
     }
     return {push,take,reset};
   }
-  return {calibration,tracker,W,H,scale};
+  return {calibration,angled,tracker,W,H,scale};
 })();
 if(typeof module!=='undefined') module.exports=Overhead;

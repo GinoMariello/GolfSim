@@ -109,7 +109,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <section id="setup">
   <div>
     <h1>Mat Range</h1>
-    <p class="muted">Mount a phone directly above your 16 × 12 inch velvet mat. Use it alone or pair it with a separate range screen. No wearable required.</p>
+    <p class="muted">Aim a phone at your 16 × 12 inch velvet mat from a tripod or directly overhead. Use it alone or pair it with a separate range screen. No wearable required.</p>
   </div>
   <div class="roles">
     <div class="role">
@@ -135,7 +135,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
   </div>
   <details class="card">
     <summary>Analyze a saved 240 fps video instead</summary>
-    <p>Optional. Choose an original, real-time overhead video with a clean mat at the start. Use Start range with the camera box checked, or connect as the phone camera. The video stays on this device.</p>
+    <p>Optional. Choose an original, real-time mat video with a clean mat at the start. Use Start range with the camera box checked, or connect as the phone camera. The video stays on this device.</p>
     <input type="file" id="movie" accept="video/*" aria-label="Original high-speed video">
     <button id="clearMovie">Use live camera</button>
   </details>
@@ -245,7 +245,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js"></script>
 <script src="strikedet.js"></script>
-<script src="overhead.js"></script>
+<script src="overhead.js?v=angled1"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="courses.js"></script>
@@ -287,12 +287,16 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
 
   const file=$('movie').files[0];
   const panel = document.createElement('div');
-  panel.innerHTML = `<b>Overhead · 16 × 12 in</b>
-    <p class="muted">Point straight down. Keep the mount clear of the swing. Aim the long side toward the target. Use bright light and show about 8 feet along the swing. For better tracking, put a small hot-pink tape strip on top of the head, clear of the face.</p>
+  panel.innerHTML = `<label>Camera position · 16 × 12 in
+      <select aria-label="Camera position"><option value="overhead">Straight overhead</option><option value="angled">Angled tripod · four corners</option></select>
+    </label>
+    <p class="muted">Keep the entire stand clear of your swing. Aim the long side toward the target. Show all four corners and about 8 feet along the swing. Use bright light and a small hot-pink tape strip on top of the clubhead.</p>
+    <p class="muted" hidden>Place the tripod across from you and aim down at the mat. Tap both corners of the rear short edge, then follow the perimeter to the target end. Check that the arrow points toward the target.</p>
     <div class="row"><button class="primary">Calibrate mat</button><button hidden>Use standard camera</button></div>
     <p class="status" aria-live="polite"></p>`;
   overlay.parentElement.before(panel);
   const [calibrate,standard] = panel.querySelectorAll('button'), info = panel.querySelector('.status');
+  const position=panel.querySelector('select'), angleHelp=panel.querySelectorAll('.muted')[1];
   const play=document.createElement('button');
   let fileURL, lastSample, recentIntervals=[];
   function updatePlayback(){
@@ -341,13 +345,26 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null;
     statusEl.textContent=taps ? prompts[taps.length] : plane ? 'Ready. Select your club on the range screen and swing.' : 'Tap the ball spot on the video.';
   }
-  const prompts = ['Tap the middle of the short edge behind the ball.',
+  const overheadPrompts = ['Tap the middle of the short edge behind the ball.',
     'Tap the middle of the opposite short edge toward the target.',
     'Tap the ball spot on the clean pad before placing a foam ball.'];
+  const angledPrompts = [
+    '1/5 · Tap either corner of the rear short edge, away from the target.',
+    '2/5 · Tap the other corner of that same rear edge.',
+    '3/5 · Follow the long side from point 2 to the target end. Tap that corner.',
+    '4/5 · Tap the remaining corner on the target edge.',
+    '5/5 · Tap the ball spot inside the outline on the clean mat.'
+  ];
+  let prompts=overheadPrompts;
+  position.onchange=()=>calibrate.click();
   calibrate.onclick = () => {
+    prompts=position.value==='angled'?angledPrompts:overheadPrompts;
+    angleHelp.hidden=prompts!==angledPrompts;
+    calibrate.textContent='Restart calibration';
     if(file){video.pause();requireCalibration();}
     plane=null; taps=[]; reset(); standard.hidden=false;
     statusEl.textContent=prompts[0];
+    if(file && video.videoWidth) draw();
   };
   standard.onclick = () => {
     if(onClub) getOcr().catch(()=>{});
@@ -359,9 +376,10 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (taps) {
       if (!video.videoWidth) return;
       taps.push({x:(e.clientX-r.left)*video.videoWidth/r.width,y:(e.clientY-r.top)*video.videoHeight/r.height});
-      if(taps.length<3){ statusEl.textContent=prompts[taps.length]; return; }
+      if(taps.length<prompts.length){ statusEl.textContent=prompts[taps.length]; draw(); return; }
       try {
-        plane=Overhead.calibration(...taps); taps=null; ball={x:W/2,y:H/2}; reset();
+        plane=position.value==='angled'?Overhead.angled(...taps):Overhead.calibration(...taps);
+        taps=null; ball={x:W/2,y:H/2}; reset();
       } catch(err) { taps=[]; statusEl.textContent=err.message+' '+prompts[0]; }
       if(file){draw();updatePlayback(); if(plane) statusEl.textContent='Calibrated. Select the club and start analysis.';}
       return;
@@ -517,7 +535,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical' : ' · Speed unavailable. Need three clear clubhead frames.';
       statusEl.textContent += ' Brush the pad clean to rearm.';
     }
-    onReading({ type: 'cam', t: tImpact, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
+    onReading({ type: 'cam', t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
   }
 
   function draw() {
@@ -530,13 +548,27 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       const project=p=>[p.x*c.width/video.videoWidth,p.y*c.height/video.videoHeight];
       const pts=taps || plane.outline;
       ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(...project(p)):ctx.moveTo(...project(p)));
-      if(plane) ctx.closePath();
+      if(plane || taps?.length===4) ctx.closePath();
       ctx.stroke();
       for(const p of pts){ctx.beginPath();ctx.arc(...project(p),4,0,7);ctx.stroke();}
+      if(taps && prompts===angledPrompts){
+        ctx.fillStyle='#fff'; ctx.font='bold 14px system-ui';
+        pts.forEach((p,i)=>{const [x,y]=project(p);ctx.fillText(String(i+1),x+5,y-5);});
+      }
       if(plane){
         const origin=project(plane.point(0,0));
-        ctx.beginPath();ctx.arc(...origin,roi/markScale*plane.ppm*c.width/video.videoWidth,0,7);ctx.stroke();
-        ctx.beginPath();ctx.moveTo(...origin);ctx.lineTo(...project(plane.point(0.16,0)));ctx.stroke();
+        ctx.beginPath();
+        for(let i=0;i<48;i++){
+          const a=i*Math.PI/24, r=roi/markScale;
+          ctx.lineTo(...project(plane.point(r*Math.cos(a),r*Math.sin(a))));
+        }
+        ctx.closePath();ctx.stroke();
+        const tip=project(plane.point(0.16,0));
+        ctx.beginPath();ctx.moveTo(...origin);ctx.lineTo(...tip);
+        for(const side of [-1,1]){
+          ctx.moveTo(...tip);ctx.lineTo(...project(plane.point(0.12,side*0.025)));
+        }
+        ctx.stroke();
         if(lastMark){
           ctx.fillStyle='#ff674b';ctx.beginPath();
           ctx.arc(...project(plane.point((lastMark.cx-W/2)/markScale,(lastMark.cy-H/2)/markScale)),4,0,7);ctx.fill();
@@ -702,7 +734,7 @@ function finishShot() {
   const flight = onCourse ? Sim.fly(L, Courses.shotGround(round, aim), env()) : Sim.fly(L, undefined, env());   // on a course the ball lands on the real terrain
   shot = { ...L, ...flight, path, face, along: avg('along'), lat: avg('lat'), marked: marks.length };
   $('shotSource').textContent = [
-    optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : 'Speed from club average × your %',
+    optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : 'Speed from club average × your %',
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',
   ].join(' · ');
   showNumbers();
