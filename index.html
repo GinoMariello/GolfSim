@@ -263,8 +263,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js"></script>
-<script src="strikedet.js?v=shadow1"></script>
-<script src="overhead.js?v=track2"></script>
+<script src="strikedet.js?v=shadow2"></script>
+<script src="overhead.js?v=track3"></script>
 <script src="camera-tools.js?v=1"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
@@ -584,16 +584,16 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     // Count actual media timestamps around the strike, independent of playback rate.
     const cadenceOK=!file || (recentIntervals.length>=20 &&
       recentIntervals.filter(dt=>dt>=3.7 && dt<=4.7).length>=recentIntervals.length*0.6);
-    const track = plane && cadenceOK ? optical.take(now) : null;
+    const track = plane && cadenceOK ? optical.take(now,m.path) : null;
     // A shadow can pass the shape test. Reject gross disagreement between
     // the near-impact trajectory and the stripe instead of inventing a direction.
     const disagreement=track && Math.abs(track.pathDeg-m.path);
     const conflict = track && disagreement > 10;
-    const confidence=!track||conflict?'Low':uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
+    const confidence=!track||conflict?'Low':track.sparse||uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
     const measured = conflict ? null : track;
     if(plane){
       waiting={mask:ev.mask,clean,marked:base,time:now};
-      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical' : ' · Speed unavailable. Need three clear clubhead frames.';
+      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
       statusEl.textContent += ' Brush the pad clean to rearm.';
     }
     let clip;
@@ -602,7 +602,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       clip=history.clip(track);
       if(publish)playImpact(replay,clip);
     }
-    onReading({ type: 'cam', confidence:plane?confidence:null, conflict:!!conflict, clip:!publish||$('sharePreview').checked?clip:undefined, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
+    onReading({ type: 'cam', sparse:!!measured?.sparse, confidence:plane?confidence:null, conflict:!!conflict, clip:!publish||$('sharePreview').checked?clip:undefined, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
   }
 
   function draw() {
@@ -816,6 +816,7 @@ function finishShot() {
   const flight = onCourse ? Sim.fly(L, Courses.shotGround(round, aim), env()) : Sim.fly(L, undefined, env());   // on a course the ball lands on the real terrain
   shot = { ...L, ...flight, path, face, along: avg('along'), lat: avg('lat'), marked: marks.length };
   $('shotSource').textContent = [
+    ...(optical&&p.cams.some(r=>r.sparse)?['Two-frame estimate']:[]),
     ...(optical?[p.cams.some(r=>r.confidence==='Moderate')?'Moderate confidence':'High confidence']:[]),
     optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : 'Speed from club average × your %',
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',

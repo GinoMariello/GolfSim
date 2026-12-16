@@ -116,15 +116,29 @@ const Overhead = (() => {
   }
 
   function tracker(){
-    let base, points=[], candidate=null;
-    function reset(){base=null;points=[];candidate=null;}
+    let base, points=[], candidate=null, pair=null, previous;
+    function reset(){base=null;points=[];candidate=pair=previous=null;}
     function push(px,t){
       if(!base){base=px.slice();return;}
+      const adjacent=previous;
+      previous=t;
       const p=locate(px,base);
       if(!p) return;
       const last=points.at(-1);
       if(last && (t<=last.t || t-last.t>50 || last.kind!==p.kind || p.x<=last.x)) points=[];
       points.push({...p,t});
+      // At sparse cadence the head may cross the entire view in two frames.
+      // Only use consecutive detections that bracket contact. The independent
+      // stripe must corroborate direction before take() can release this pair.
+      if(last && points.length>=2 && adjacent===last.t && last.x<0 && p.x>0){
+        const dx=p.x-last.x, dy=p.y-last.y, dt=t-last.t;
+        const mph=1000*Math.hypot(dx,dy)/dt/0.44704;
+        const intercept=last.y-last.x*dy/dx;
+        if(dt>=20 && dx>=.4 && Math.abs(intercept)<.06 && Math.abs(dy)<.45*dx && mph>=3 && mph<=140){
+          pair={mph,impact:last.t-last.x*dt/dx,points:[last,points.at(-1)],
+            pathDeg:Math.atan2(dy,dx)*180/Math.PI,marker:!p.kind,sparse:true};
+        }
+      }
       // Estimate local velocity around impact, not the average over the entire swing.
       if(points.length>3) points.shift();
       if(points.length!==3) return;
@@ -140,9 +154,13 @@ const Overhead = (() => {
       if(!candidate || impact-candidate.impact>100 || Math.abs(b.x)<candidate.center)
         candidate={mph,impact,points:[a,b,c],pathDeg:Math.atan2(c.y-a.y,c.x-a.x)*180/Math.PI,center:Math.abs(b.x),marker:!p.kind};
     }
-    function take(t){
-      const value=candidate; candidate=null;points=[];
-      return value && t>=value.impact && t-value.impact<800 ? value : null;
+    function take(t,markPath){
+      const full=candidate, sparse=pair;
+      candidate=pair=null;points=[];
+      if(full && t>=full.impact && t-full.impact<800)return full;
+      if(sparse && t>=sparse.impact && t-sparse.impact<600 &&
+         Number.isFinite(markPath) && Math.abs(sparse.pathDeg-markPath)<=6)return sparse;
+      return null;
     }
     return {push,take,reset};
   }

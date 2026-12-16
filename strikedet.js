@@ -41,7 +41,10 @@ function StrikeDet(opt) {
   const zr = o.roi * (o.zoneK || 1.15), Z = { x0: Math.max(0, (o.ball.x - zr) | 0), x1: Math.min(W, (o.ball.x + zr) | 0), y0: Math.max(0, (o.ball.y - zr) | 0), y1: Math.min(H, (o.ball.y + zr) | 0) };
   const median = a => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
 
+  // Stable color can persist while a moving shadow changes brightness.
+  const colorAge=new Uint8Array(W*H);
   function setBase(px) {
+    colorAge.fill(0);
     lastMotion = 0; lastFrameTime = -Infinity;
     base = new Uint8ClampedArray(px); prevL = null; bc = new Float32Array(W * H * 3);
     for (let i = 0; i < W * H; i++) { const j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1; bc[i * 3] = px[j] * 255 / s; bc[i * 3 + 1] = px[j + 1] * 255 / s; bc[i * 3 + 2] = s / 3; }
@@ -66,7 +69,8 @@ function StrikeDet(opt) {
       const still = dl <= o.motionThr * 0.5 && mc[i] < o.mcMax;                // pixels still moving, or that moved over several recent frames, can't be a mark (club, arms, body)
       let ch = false;
       if (lum > o.minLum) ch = Math.abs(px[j] * 255 / s - bc[i * 3]) + Math.abs(px[j + 1] * 255 / s - bc[i * 3 + 1]) > o.chromaThr;
-      if (ch && still) { mask[i] = 1; colored++; }
+      colorAge[i]=ch?Math.min(255,colorAge[i]+1):0;
+      if (ch && (still || colorAge[i]>=3)) { mask[i] = 1; colored++; }
       else if (!ch && still && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr) mask[i] = 2;
       const dx = x - o.ball.x, dy = y - o.ball.y;
       if (dx * dx + dy * dy <= rc * rc) { coreN++; if (ch || Math.abs(lum / gain - bc[i * 3 + 2]) > o.motionThr * 1.2) coreCh++; }
