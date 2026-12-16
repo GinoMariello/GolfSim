@@ -1,0 +1,3 @@
+Textures from ambientCG.com, CC0 1.0 (public domain):
+- leaves_*.jpg: LeafSet024
+- bark_color.jpg: Bark012 (resized to 512px)
