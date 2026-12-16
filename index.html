@@ -115,6 +115,9 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 .meter { height: 14px; background: var(--turf-2); border-radius: 7px; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--tracer); transition: width .05s linear; }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+#courseView.expanded #shotFeedback {position:absolute;z-index:3;left:12px;top:64px;max-width:min(330px,54vw);max-height:48vh;overflow:auto;background:#10241ee8;padding:6px 10px;border-radius:10px;font-size:13px}
+#shotFeedback p:empty {display:none}
+#impactReplay img {border-radius:6px;margin:5px 0}
 </style>
 </head>
 <body>
@@ -137,7 +140,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
       <h2>Live phone camera</h2>
       <p>Enter the computer’s range code. Keep this tab visible. Each swing is analyzed automatically on this phone.</p>
       <input type="text" id="codeCam" placeholder="Range code" maxlength="4" autocapitalize="characters" autocomplete="off">
-      <label class="row"><input type="checkbox" id="sharePreview"> Share a small live preview with the range</label>
+      <label class="row"><input type="checkbox" id="sharePreview"> Share live preview and impact replays with the range</label>
       <button id="joinCam">Connect live camera</button>
     </div>
     <div class="role">
@@ -203,7 +206,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
         <div><span>Offline</span><b id="vOff">–</b></div>
         <div><span>Strike</span><b id="vStrike">–</b></div>
       </div>
-      <p class="status" id="shotSource"></p>
+      <div id="shotFeedback"><p class="status" id="shotSource"></p><div id="impactReplay" hidden></div></div>
       <p class="status" id="clubSuggest" hidden></p>
     </div>
     <div class="card">
@@ -261,7 +264,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js"></script>
 <script src="strikedet.js?v=shadow1"></script>
-<script src="overhead.js?v=pathcheck1"></script>
+<script src="overhead.js?v=track2"></script>
+<script src="camera-tools.js?v=1"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="courses.js"></script>
@@ -313,6 +317,20 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   overlay.parentElement.before(panel);
   const [calibrate,standard] = panel.querySelectorAll('button'), info = panel.querySelector('.status');
   const position=panel.querySelector('select'), angleHelp=panel.querySelectorAll('.muted')[1];
+  const guide=document.createElement('p'),auto=document.createElement('button'), replay=document.createElement('div');
+  guide.className='muted';auto.textContent='Find green mat';auto.hidden=replay.hidden=true;
+  panel.append(auto,guide);overlay.parentElement.after(replay);
+  const history=impactBuffer();
+  let found=null, uncertain=false;
+  auto.onclick=()=>{
+    if(!video.videoWidth)return;
+    calibrate.click();
+    found=findMat(video);
+    if(!found){statusEl.textContent='No clear green mat. Use the four manual corner taps.';return;}
+    taps=found;
+    statusEl.textContent='Check the outline. Tap the middle of the rear short edge, away from the target. Restart if the outline is wrong.';
+    draw();
+  };
   const play=document.createElement('button');
   let fileURL, lastSample, recentIntervals=[];
   function updatePlayback(){
@@ -358,7 +376,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     return cleanSince!==null && now-cleanSince>=500 && now-time>=2500;
   }
   function reset(){
-    base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null;
+    history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null;
     statusEl.textContent=taps ? prompts[taps.length] : plane ? 'Ready. Select your club on the range screen and swing.' : 'Tap the ball spot on the video.';
   }
   const overheadPrompts = ['Tap the middle of the short edge behind the ball.',
@@ -375,7 +393,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   position.onchange=()=>calibrate.click();
   calibrate.onclick = () => {
     prompts=position.value==='angled'?angledPrompts:overheadPrompts;
-    angleHelp.hidden=prompts!==angledPrompts;
+    found=null;uncertain=false;auto.hidden=angleHelp.hidden=prompts!==angledPrompts;
     calibrate.textContent='Restart calibration';
     if(file){video.pause();requireCalibration();}
     plane=null; taps=[]; reset(); standard.hidden=false;
@@ -384,17 +402,31 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   };
   standard.onclick = () => {
     if(onClub) getOcr().catch(()=>{});
-    plane=null; taps=null; ball={x:W/2,y:H/2}; reset(); standard.hidden=true;
+    found=null;auto.hidden=true;plane=null; taps=null; ball={x:W/2,y:H/2}; reset(); standard.hidden=true;
   };
   calibrate.click();
   overlay.addEventListener('click', e => {
     const r = overlay.getBoundingClientRect();
     if (taps) {
       if (!video.videoWidth) return;
+      if(found){
+        const x=(e.clientX-r.left)*video.videoWidth/r.width,y=(e.clientY-r.top)*video.videoHeight/r.height;
+        const dist=found.map((p,i)=>Math.hypot((p.x+found[(i+1)%4].x)/2-x,(p.y+found[(i+1)%4].y)/2-y));
+        const edge=dist.indexOf(Math.min(...dist));
+        taps=found.slice(edge).concat(found.slice(0,edge));found=null;
+        statusEl.textContent=prompts[4];draw();return;
+      }
       taps.push({x:(e.clientX-r.left)*video.videoWidth/r.width,y:(e.clientY-r.top)*video.videoHeight/r.height});
       if(taps.length<prompts.length){ statusEl.textContent=prompts[taps.length]; draw(); return; }
       try {
         plane=position.value==='angled'?Overhead.angled(...taps):Overhead.calibration(...taps);
+        if(plane.angled){
+          const detected=findMat(video);
+          const short=Math.min(...plane.outline.map((p,i)=>{
+            const q=plane.outline[(i+1)%4];return Math.hypot(p.x-q.x,p.y-q.y);
+          }));
+          uncertain=!detected||plane.outline.some(p=>Math.min(...detected.map(q=>Math.hypot(p.x-q.x,p.y-q.y)))>Math.max(3,short*.035));
+        }
         taps=null; ball={x:W/2,y:H/2}; reset();
       } catch(err) { taps=[]; statusEl.textContent=err.message+' '+prompts[0]; }
       if(file){draw();updatePlayback(); if(plane) statusEl.textContent='Calibrated. Select the club and start analysis.';}
@@ -481,9 +513,16 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
         info.textContent=file ? fps+' frames per video second · '+now.toFixed(0)+' ms' : fps+' fps processed · '+(mode==='capture'?'Direct capture':'Preview frames')+
           (fps<55?' · Fast swings may be missed.':'')+(wake?'':' · Keep screen awake.');
       }
+      if(now-lastReport>=(file?250:500)){
+        guide.textContent=setupCheck(video,plane,fps)+(plane && uncertain?' · Verify corners manually':'');
+        if(!publish)lastReport=now;
+      }
       // Measure speed on every delivered frame. Persistent mat changes and
       // the on-screen guide only need about 30 updates per second.
-      if(plane && !waiting) optical.push(plane.render(stripCtx,frame,Overhead.scale),now);
+      if(plane && !waiting){
+        const pixels=plane.render(stripCtx,frame,Overhead.scale);
+        optical.push(pixels,now);history.add(pixels,now);
+      }
       if(now-lastMarkFrame>=30 || !plane){
         lastMarkFrame=now;
         step(now,frame);
@@ -548,14 +587,22 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     const track = plane && cadenceOK ? optical.take(now) : null;
     // A shadow can pass the shape test. Reject gross disagreement between
     // the near-impact trajectory and the stripe instead of inventing a direction.
-    const conflict = track && Math.abs(track.pathDeg - m.path) > 20;
+    const disagreement=track && Math.abs(track.pathDeg-m.path);
+    const conflict = track && disagreement > 10;
+    const confidence=!track||conflict?'Low':uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
     const measured = conflict ? null : track;
     if(plane){
       waiting={mask:ev.mask,clean,marked:base,time:now};
       statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical' : ' · Speed unavailable. Need three clear clubhead frames.';
       statusEl.textContent += ' Brush the pad clean to rearm.';
     }
-    onReading({ type: 'cam', t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
+    let clip;
+    if(plane)statusEl.textContent+=' · '+confidence+' confidence';
+    if(track){
+      clip=history.clip(track);
+      if(publish)playImpact(replay,clip);
+    }
+    onReading({ type: 'cam', confidence:plane?confidence:null, conflict:!!conflict, clip:!publish||$('sharePreview').checked?clip:undefined, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
   }
 
   function draw() {
@@ -671,6 +718,10 @@ function suggestClub(club) {
 function openRoom(code) {
   if (!window.Peer) { $('code').textContent = 'n/a'; $('shotSource').textContent = 'Linking unavailable offline. Single-device mode only.'; return; }
   const peer = new Peer(PREFIX + code);
+  peer.on('disconnected',()=>{
+    const retry=()=>{if(!peer.destroyed && peer.disconnected){try{peer.reconnect();}catch{}setTimeout(retry,3000);}};
+    setTimeout(retry,1500);
+  });
   peer.on('open', () => { $('code').textContent = code; });
   peer.on('error', e => { if (e.type === 'unavailable-id') { peer.destroy(); openRoom(makeCode()); } });
   peer.on('connection', conn => {
@@ -693,6 +744,7 @@ function openRoom(code) {
       stale=setTimeout(()=>{label.textContent='Camera paused · check phone'; image.hidden=true;},4000);
     }
     conn.on('data', msg => {
+      if(msg.type==='ping'){conn.send({type:'pong'});return;}
       if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); conn.send({ type: 'club', club: $('club').value }); }
       else if(msg.type==='liveStatus') updateFeed(msg);
       else if (msg.type === 'club') setClub(msg.club, 'from phone');
@@ -717,6 +769,16 @@ const cameraCount = () => ($('hostCam').checked ? 1 : 0) + [...devices.values()]
 // them to report (they look once the motion settles).
 function onReading(r) {
   if (!r || (r.type !== 'cam' && r.type !== 'swing')) return;
+  if(r.type==='cam'){
+    $('impactReplay').hidden=true;
+    if(r.clip){playImpact($('impactReplay'),r.clip);delete r.clip;}
+    if(r.overhead)$('shotSource').textContent=(r.confidence||'Checking')+' confidence · Checking swing…';
+  }
+  if(r.overhead && r.confidence==='Low'){
+    $('shotSource').textContent=r.conflict?'Low confidence · Club and mark disagree. Check shadows. No shot counted.':'Low confidence · Check timing and club visibility. No shot counted.';
+    for(const el of $('board').querySelectorAll('b'))el.textContent='–';
+    return;
+  }
   if (!pending) { pending = { cams: [], swings: [] }; setTimeout(finishShot, cameraCount() ? 2500 : 1200); }
   (r.type === 'cam' ? pending.cams : pending.swings).push(r);
 }
@@ -754,6 +816,7 @@ function finishShot() {
   const flight = onCourse ? Sim.fly(L, Courses.shotGround(round, aim), env()) : Sim.fly(L, undefined, env());   // on a course the ball lands on the real terrain
   shot = { ...L, ...flight, path, face, along: avg('along'), lat: avg('lat'), marked: marks.length };
   $('shotSource').textContent = [
+    ...(optical?[p.cams.some(r=>r.confidence==='Moderate')?'Moderate confidence':'High confidence']:[]),
     optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : 'Speed from club average × your %',
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',
   ].join(' · ');
@@ -887,12 +950,15 @@ function bindFullscreen(){
     el.before(slot);
     return {el,slot};
   });
+  const feedback=$('shotFeedback'),home=document.createComment('shot feedback');
+  feedback.before(home);
   const active=()=>document.fullscreenElement===view || document.webkitFullscreenElement===view;
   function display(on){
     view.classList.toggle('expanded',on);
     document.body.classList.toggle('expanded',on);
     document.querySelector('#host .side').inert=on;
     for(const {el,slot} of controls) on ? bar.append(el) : slot.after(el);
+    on ? view.append(feedback) : home.after(feedback);
     bar.hidden=!on;
     toggle.textContent=on?'Exit fullscreen':'⛶ Fullscreen';
     toggle.setAttribute('aria-pressed',String(on));
@@ -1059,13 +1125,51 @@ function join(code, role, statusEl, ready) {
   if (code.length !== 4) { $('setupStatus').textContent = 'Enter the 4-letter code shown on the range screen.'; return false; }
   if (!window.Peer) { $('setupStatus').textContent = 'Linking needs an internet connection.'; return false; }
   $('setup').hidden = true;
-  const peer = new Peer();
-  peer.on('open', () => {
-    const conn = peer.connect(PREFIX + code, { reliable: true });
-    conn.on('open', () => { conn.send({ type: 'hello', role }); statusEl.textContent = 'Linked to range ' + code; ready(msg => conn.send(msg), conn); });
-    conn.on('close', () => { statusEl.textContent = 'Range screen closed. Reload to rejoin.'; });
-  });
-  peer.on('error', e => { statusEl.textContent = e.type === 'peer-unavailable' ? 'No range with code ' + code + '. Reload and check the code.' : 'Link error: ' + e.type; });
+  let peer,conn,retry,heartbeat,deadline,started=false,ended=false,attempt=0,lastReply;
+  const listeners=[];
+  const link={
+    get open(){return !!conn?.open;},get bufferSize(){return conn?.bufferSize||0;},
+    on(event,fn){if(event==='data')listeners.push(fn);},
+    close(){ended=true;clearTimeout(retry);dispose();}
+  };
+  function dispose(){
+    clearInterval(heartbeat);clearTimeout(deadline);
+    const old=peer;peer=conn=null;old?.destroy();
+  }
+  function reconnect(){
+    if(ended||retry)return;
+    statusEl.textContent='Reconnecting to '+code+' · Pause swings until linked. Reload to change code.';
+    retry=setTimeout(connect,Math.min(12000,1000*2**Math.min(attempt++,4)));
+    dispose();
+  }
+  function connect(){
+    retry=null;if(ended)return;
+    const current=peer=new Peer();
+    deadline=setTimeout(reconnect,12000);
+    const lost=()=>{if(current===peer)reconnect();};
+    current.on('error',lost);current.on('disconnected',lost);current.on('close',lost);
+    current.on('open',()=>{
+      if(current!==peer)return;
+      const channel=conn=current.connect(PREFIX+code,{reliable:true});
+      channel.on('close',lost);channel.on('error',lost);
+      channel.on('data',msg=>{
+        if(current!==peer)return;
+        lastReply=Date.now();
+        if(msg.type!=='pong')listeners.forEach(fn=>fn(msg));
+      });
+      channel.on('open',()=>{
+        if(current!==peer)return;
+        clearTimeout(deadline);attempt=0;lastReply=Date.now();
+        channel.send({type:'hello',role});statusEl.textContent='Linked to range '+code;
+        heartbeat=setInterval(()=>{
+          if(Date.now()-lastReply>15000)return lost();
+          if(channel.open)channel.send({type:'ping'});
+        },4000);
+        if(!started){started=true;ready(msg=>{if(conn?.open)conn.send(msg);},link);}
+      });
+    });
+  }
+  connect();
   return true;
 }
 
@@ -1092,7 +1196,7 @@ $('joinCam').onclick = () => {
     const cam = matCam(video, $('camOverlay'), $('camStatus'), () => +t.value, () => 35, () => 60,
       reading => {if(conn.open) send(reading);}, club => send({ type: 'clubSuggest', club }), publish);
     conn.on('data',m=>{if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
-    conn.on('close',cam.close);
+    // Keep calibration and camera capture alive across data-channel retries.
     $('endLive').onclick=()=>{cam.close();conn.close();location.reload();};
     $('camBase').onclick = cam.reset;
   })) $('camView').hidden = false;
