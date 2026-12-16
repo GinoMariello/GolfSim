@@ -118,6 +118,20 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 #courseView.expanded #shotFeedback {position:absolute;z-index:3;left:12px;top:64px;max-width:min(330px,54vw);max-height:48vh;overflow:auto;background:#10241ee8;padding:6px 10px;border-radius:10px;font-size:13px}
 #shotFeedback p:empty {display:none}
 #impactReplay img {border-radius:6px;margin:5px 0}
+#players {margin:10px 0;border-block:1px solid var(--line);padding:10px 0}
+#players summary {cursor:pointer;color:var(--flag);font-weight:600}
+#players input {min-width:0;width:100%}
+#roster {display:grid;gap:6px;margin:10px 0}
+#players p {font-size:13px}
+#turnBanner {position:absolute;bottom:14px;left:14px;max-width:55%;background:#0c211be8;border-left:4px solid var(--flag);padding:8px 12px;border-radius:6px;pointer-events:none;font-weight:600;overflow-wrap:anywhere}
+.expanded #turnBanner {bottom:108px}
+#standings {font-size:14px;line-height:1.6;overflow-wrap:anywhere;color:var(--flag)}
+.card-table tr.active th {color:var(--flag);font-weight:bold}
+.card-table th {white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis}
+.card-table td {min-width:0;padding:5px 2px}
+.card-table tr.active {background:#ffffff0b}
+#holeMeta {white-space:nowrap;font-size:12px}
+#standings {font-size:13px}
 </style>
 </head>
 <body>
@@ -165,6 +179,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
     <canvas id="range" aria-label="Range or hole map showing the last shot"></canvas>
     <canvas id="range3d" aria-label="3D view of the hole" hidden></canvas>
     <button id="fullView" hidden aria-pressed="false" title="Fullscreen (F)">⛶ Fullscreen</button>
+    <div id="turnBanner" role="status" hidden></div>
     <div id="playBar" hidden></div>
     <button id="viewToggle" hidden>3D</button>
     <button id="camToggle" hidden>Cam: Behind</button>
@@ -178,6 +193,15 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
       </div>
       <div id="coursePanel" hidden>
         <select id="courseSel" aria-label="Course"></select>
+        <details id="players">
+          <summary id="playerSummary">Players · Solo</summary>
+          <p class="muted">Share one camera. Take turns after each shot or putt. Lowest total wins.</p>
+          <label>Golfers <select id="playerCount"><option value="1">Solo</option><option>2</option><option>3</option><option>4</option></select></label>
+          <div id="roster"></div>
+          <button id="startMatch" class="primary">Start new round</button>
+          <p class="muted">Starting a round clears the current scorecard.</p>
+        </details>
+        <div id="standings" aria-live="polite"></div>
         <div class="holehead"><b id="holeTitle"></b><span class="muted" id="holeMeta"></span></div>
         <p id="holeGuide" hidden></p>
         <p class="status" id="holeMsg"></p>
@@ -279,7 +303,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
 <script src="hole3d.js"></script>
-<script src="view3d.js?v=fullscreen1"></script>
+<script src="view3d.js?v=links2"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const c of Object.keys(Courses.COURSES)) Courses.COURSES[c].holes.forEach((_, i) => {
@@ -765,6 +789,7 @@ const cameraCount = () => ($('hostCam').checked ? 1 : 0) + [...devices.values()]
 // Collect every device's reading after the first one, then build one shot. With cameras, wait long enough for
 // them to report (they look once the motion settles).
 function onReading(r) {
+  if(mode==='course' && (handoff!==null || round?.done))return;
   if (!r || (r.type !== 'cam' && r.type !== 'swing')) return;
   if(r.type==='cam'){
     $('impactReplay').hidden=true;
@@ -776,12 +801,13 @@ function onReading(r) {
     for(const el of $('board').querySelectorAll('b'))el.textContent='–';
     return;
   }
-  if (!pending) { pending = { cams: [], swings: [] }; setTimeout(finishShot, cameraCount() ? 2500 : 1200); }
+  if (!pending) { pending = { cams: [], swings: [] }; pending.timer=setTimeout(finishShot, cameraCount() ? 2500 : 1200); }
   (r.type === 'cam' ? pending.cams : pending.swings).push(r);
 }
 
 function finishShot() {
-  const p = pending; pending = null;
+  if(!pending)return;
+  const p = pending; clearTimeout(p.timer);pending = null;
   const club = $('club').value, c = Sim.CLUBS[club];
   const num = v => Number.isFinite(v) ? v : 0; // readings from other devices are untrusted
   const marks = p.cams.map(r => r.mark).filter(m => m && typeof m === 'object');
@@ -821,8 +847,7 @@ function finishShot() {
   showNumbers();
   if (onCourse) {
     const msg = Courses.applyShot(round, shot, aim);
-    if (round.done) scores[round.i] = round.strokes; else autoClub();
-    updateHole(msg);
+    afterStroke(msg);
   }
   animate();
 }
@@ -832,19 +857,76 @@ let mode = 'range', round = null, aim = 0, scores = [], view = null;
 const CLUB_ORDER = Object.keys(Sim.CLUBS);
 const carryOf = club => Sim.fly(Sim.launch({ club, speedMph: Sim.CLUBS[club].speed * knob('kSpeedPct') / 100 }), undefined, env()).carry;
 
+let golfers=[{name:'You',scores:[]}],activePlayer=0,handoff=null;
+function discardPending(){
+  clearTimeout(pending?.timer);pending=null;cancelAnimationFrame(anim);
+}
 function setMode(m) {
+  if(m!==mode){discardPending();if(handoff!==null)advanceTurn();}
   mode = m;
+  $('turnBanner').hidden=m!=='course'||golfers.length===1;
   $('tabRange').setAttribute('aria-selected', m === 'range');
   $('tabCourse').setAttribute('aria-selected', m === 'course');
   $('coursePanel').hidden = m !== 'course';
   if (m === 'course' && !round) newRound();
   drawRange();
 }
-function newRound() { scores = []; startHole(0); }
-function startHole(i) {
-  const name = $('courseSel').value, h = Courses.hole(name, i);
-  round = Courses.start(name, i, Hole3D.ground(Courses, h, Hole3D.get(name, i + 1))); round.i = i;
-  autoClub(); updateHole(''); drawRange();
+function newRound(){
+  golfers.forEach(g=>g.scores=[]);
+  startHole(0);
+}
+function startHole(i){
+  discardPending();handoff=null;
+  const name=$('courseSel').value,h=Courses.hole(name,i);
+  const ground=Hole3D.ground(Courses,h,Hole3D.get(name,i+1));
+  for(const g of golfers){
+    g.state=Courses.start(name,i,ground);g.state.i=i;
+  }
+  activate(0);
+}
+function activate(index){
+  activePlayer=index;
+  round=golfers[index].state;scores=golfers[index].scores;
+  if(round.lie==='green')aim=Courses.defaultAim(round,Infinity);
+  else autoClub();
+  updateHole('');drawRange();
+}
+function advanceTurn(){
+  if(handoff===null)return;
+  const next=handoff;handoff=null;cancelAnimationFrame(anim);
+  activate(next);
+}
+function afterStroke(msg){
+  if(round.done)scores[round.i]=round.strokes;
+  for(let offset=1;offset<golfers.length;offset++){
+    const next=(activePlayer+offset)%golfers.length;
+    if(!golfers[next].state.done){handoff=next;break;}
+  }
+  if(handoff===null&&!round.done)autoClub();
+  updateHole(msg);
+}
+function bindPlayers(){
+  const inputs=Array.from({length:4},(_,i)=>{
+    const input=document.createElement('input');
+    input.type='text';input.maxLength=16;input.placeholder='Player '+(i+1);
+    input.setAttribute('aria-label',input.placeholder);
+    $('roster').append(input);return input;
+  });
+  const count=$('playerCount');
+  count.onchange=()=>inputs.forEach((el,i)=>el.hidden=i>=Number(count.value));
+  count.onchange();
+  $('startMatch').onclick=()=>{
+    const used=new Set();
+    golfers=inputs.slice(0,Number(count.value)).map(el=>{
+      const base=el.value.trim()||el.placeholder;
+      let name=base,n=2;
+      while(used.has(name.toLowerCase()))name=base+' '+n++;
+      used.add(name.toLowerCase());return {name,scores:[]};
+    });
+    $('players').open=false;
+    $('playerSummary').textContent='Players · '+(golfers.length===1?'Solo':golfers.length+' golfers');
+    newRound();
+  };
 }
 const puttable = () => round.lie === 'green' || (round.lie === 'cut' && Courses.dist(round.ball, round.h.pin) < Courses.GREEN_R + 4);
 function autoClub() {
@@ -871,7 +953,28 @@ function updateHole(msg) {
   $('puttBtn').hidden = round.done || !puttable();
   $('nextHole').hidden = !round.done;
   $('nextHole').textContent = last ? 'New round' : 'Next hole';
-  $('aimL').hidden = $('aimR').hidden = round.done;
+  $('aimL').hidden = $('aimR').hidden = round.done||handoff!==null;
+  const multi=golfers.length>1;
+  $('turnBanner').hidden=!multi||mode!=='course';
+  $('standings').hidden=!multi;
+  if(multi){
+    const name=golfers[activePlayer].name;
+    $('holeMsg').textContent=name+' · '+$('holeMsg').textContent;
+    const results=golfers.map(g=>({name:g.name,total:g.scores.reduce((a,b)=>a+b,0)}));
+    const complete=golfers.every(g=>g.state.done);
+    const best=Math.min(...results.map(g=>g.total));
+    const leaders=results.filter(g=>g.total===best).map(g=>g.name);
+    const final=complete&&last;
+    const summary=final?(leaders.length>1?'Tie · ':'Winner · ')+leaders.join(' & ')+' · '+best:
+      golfers.map(g=>g.name+' ('+g.state.strokes+')'+(g.state.done?' ✓':'')).join('  ·  ');
+    $('standings').textContent=summary;
+    $('turnBanner').textContent=complete?(final?summary:'Hole complete · '+summary):
+      handoff!==null?name+' → '+golfers[handoff].name+' next':name+' · Hole '+h.num+' · Stroke '+(round.strokes+1);
+    if(handoff!==null){
+      $('puttBtn').hidden=true;$('nextHole').hidden=false;
+      $('nextHole').textContent='Next · '+golfers[handoff].name;
+    }
+  }
   drawScorecard();
 }
 
@@ -882,11 +985,23 @@ function drawScorecard() {
     const tr = t.insertRow(), th = document.createElement('th'); th.textContent = label; tr.append(th);
     cells.forEach((v, i) => { const td = tr.insertCell(); td.textContent = v ?? ''; td.className = cls(i); });
   };
+  if(golfers.length>1){
+    row('Hole',[...holes.map((_,i)=>i+1),'Tot','±'],i=>i===round.i?'cur':'');
+    row('Par',[...holes.map(h=>h.par),Courses.par(round.course),'']);
+    golfers.forEach((g,j)=>{
+      const played=g.scores.length;
+      const total=g.scores.reduce((a,b)=>a+b,0);
+      const delta=total-holes.slice(0,played).reduce((a,h)=>a+h.par,0);
+      row(g.name,[...holes.map((_,i)=>g.scores[i]),played?total:'',played?(delta>0?'+'+delta:delta||'E'):'']);
+      if(j===activePlayer)t.rows[t.rows.length-1].className='active';
+    });
+    return;
+  }
   const played = scores.filter(s => s != null);
   const parPlayed = holes.reduce((s, h, i) => s + (scores[i] != null ? h.par : 0), 0);
   row('Hole', [...holes.map((_, i) => i + 1), 'Tot'], i => i === round.i ? 'cur' : '');
   row('Par', [...holes.map(h => h.par), Courses.par(round.course)]);
-  row('You', [...holes.map((_, i) => scores[i]), played.length ? played.reduce((a, b) => a + b, 0) : ''],
+  row(golfers[0].name, [...holes.map((_, i) => scores[i]), played.length ? played.reduce((a, b) => a + b, 0) : ''],
     i => i < holes.length && scores[i] != null ? (scores[i] < holes[i].par ? 'under' : scores[i] > holes[i].par ? 'over' : '') : '');
   if (played.length) {
     const d = played.reduce((a, b) => a + b, 0) - parPlayed;
@@ -987,7 +1102,7 @@ function bindFullscreen(){
   });
 }
 function bindCourse() {
-  bindFullscreen();
+  bindFullscreen();bindPlayers();
   for (const name of Object.keys(Courses.COURSES)) $('courseSel').add(new Option(`${name} · par ${Courses.par(name)} · ${Courses.yards(name)} yd`, name));
   $('tabRange').onclick = () => setMode('range');
   $('tabCourse').onclick = () => setMode('course');
@@ -996,11 +1111,12 @@ function bindCourse() {
   $('aimR').onclick = () => { aim += 2; drawRange(); };
   // ponytail: the putt reads the green itself and adds amateur error; feed it sensor stroke speed once putting swings are calibrated
   $('puttBtn').onclick = () => {
-    const msg = Courses.putt(round);
-    if (round.done) scores[round.i] = round.strokes;
-    updateHole(msg); animate();
+    if(pending||round.done||handoff!==null||!puttable())return;
+    afterStroke(Courses.putt(round));animate();
   };
   $('nextHole').onclick = () => {
+    if(handoff!==null){advanceTurn();return;}
+    if(!golfers.every(g=>g.state.done))return;
     const n = Courses.COURSES[round.course].holes.length;
     round.i + 1 < n ? startHole(round.i + 1) : newRound();
   };
@@ -1059,7 +1175,7 @@ function animate(ms) {
   const sh = mode === 'course' && round?.shots.length ? round.shots[round.shots.length - 1] : null;
   const secs = sh ? sh.pts.length * 0.05 : shot.time;
   const start = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms || Math.min(9000, secs / 1.4 * 1000);
-  const tick = now => { drawRange(dur ? Math.min(1, (now - start) / dur) : 1); if (now - start < dur) anim = requestAnimationFrame(tick); };
+  const tick = now => { drawRange(dur ? Math.min(1, (now - start) / dur) : 1); if (now - start < dur) anim = requestAnimationFrame(tick); else if(handoff!==null)advanceTurn(); };
   anim = requestAnimationFrame(tick);
 }
 

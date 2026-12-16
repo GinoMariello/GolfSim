@@ -3,6 +3,7 @@
 const View3D = (() => {
   const T = () => window.THREE;
   let renderer, scene, camera, group, sky, ball, tracer, aimLine, groundAt, builtKey = '', camFrom = null, grassTex = null;
+  let aimKey, targetRing, previousRound;
   let camMode = 'behind', shotCam = null, hitCam = null, wasAnimating = false, settle = null;
   let pathSegs = [], tufts = null, flag = null, flagBase = null, waters = [], lastArgs = null, camCur = null, lastT = 0, holeRef = null, tuftAt = '';
   const uTime = { value: 0 }, sunView = { value: null };
@@ -45,7 +46,7 @@ const View3D = (() => {
     evening: { zenith: 0x3d5c9a, horizon: 0xf2b183, sun: [0.85, 0.16, -0.35], sunColor: 0xffae6a, sunI: 2.6, hemiI: 1.1, clouds: 0.55 },
   };
   const PALETTE = {
-    parkland: { fairway: 0x4c9a44, cut: 0x3f8a3c, green: 0x5cb553, tee: 0x4c9a44, rough: 0x356f30, trees: 0x2a5527, ob: 0x264d24, bunker: 0xe6d7a8, water: 0x2a5873 },
+    parkland: { fairway: 0x6da94c, cut: 0x3f8a3c, green: 0x5cb553, tee: 0x6da94c, rough: 0x447733, trees: 0x2a5527, ob: 0x264d24, bunker: 0xe6d7a8, water: 0x2a5873 },
     // links: firm, tawny fescue and marram-covered dunes instead of forest floor
     links: { fairway: 0x77a04c, cut: 0x7e9a52, green: 0x62b055, tee: 0x77a04c, rough: 0x96a05c, trees: 0xbcaa76, ob: 0xae9e6c, bunker: 0xeadfb2, water: 0x2f6680 },
   };
@@ -296,7 +297,7 @@ const View3D = (() => {
       // ez-tree's own leaf shader ignores per-instance placement, so leaves get our material (same photo leaves, our wind + backlight)
       const leafMat = sway(new THREE.MeshLambertMaterial({ map: lmat.map, color: lmat.color, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }), 0.004, true);
       const tpl = { tree: t, height: box.max.y - box.min.y, base: box.min.y, leafMat, lmat };
-      tpl.impostor = makeImpostor(tpl, box.clone());
+      tpl.bounds = box.clone();
       return tpl;
     }));
     return out;
@@ -413,13 +414,16 @@ const View3D = (() => {
         void main() {
           vec3 d = normalize(vDir); float up = max(d.y, 0.0);
           vec3 col = mix(horizon, zenith, pow(up, 0.42));
-          col = mix(col, ground, smoothstep(0.0, -0.06, d.y));
+          col = mix(col, ground, (1.0 - smoothstep(-0.06, 0.0, d.y)));
           float s = max(dot(d, normalize(sunDir)), 0.0);
           col += sunColor * (pow(s, 6.0) * 0.16 + pow(s, 60.0) * 0.4) + sunColor * smoothstep(0.9993, 0.9997, s) * 5.0;
           if (d.y > 0.0) {                                  // clouds on a high flat layer, thinning toward the horizon
             vec2 uv = d.xz / (d.y + 0.12) * 0.55 + vec2(uTime * 0.006, uTime * 0.0025);
             float n = fbm(uv), puff = smoothstep(1.0 - cover, 1.25 - cover, n) * smoothstep(0.0, 0.12, d.y);
-            vec3 cc = mix(vec3(0.72, 0.75, 0.8), vec3(1.0), smoothstep(0.45, 0.85, fbm(uv * 1.7 + 3.0)));
+            float detail = fbm(uv * 1.7 + 3.0);
+            float rim = pow(1.0 - abs(puff * 2.0 - 1.0), 2.0);
+            vec3 cc = mix(vec3(0.51, 0.61, 0.74), vec3(1.18, 1.16, 1.10), smoothstep(0.28, 0.78, detail + 0.24 * up));
+            cc += sunColor * rim * (0.06 + 0.46 * pow(s, 8.0));
             cc = mix(cc * (0.85 + 0.35 * pow(s, 3.0)), sunColor, 0.18);
             col = mix(col, cc, puff * 0.92);
           }
@@ -452,7 +456,18 @@ const View3D = (() => {
     }).catch(() => {});
     // realistic trees from ez-tree once it has loaded (wait up to 10 s, else keep the built-in trees)
     const ez = new Promise(res => { const t0 = performance.now(); const poll = () => window.EzTree ? res(window.EzTree) : performance.now() - t0 > 10000 ? res(null) : setTimeout(poll, 100); poll(); })
-      .then(m => { if (m) ezTemplates = makeEzTemplates(m); }).catch(e => console.warn('ez-tree failed, using built-in trees', e));
+       .then(async m => {
+        if(!m)return;
+        const templates=makeEzTemplates(m), all=Object.values(templates).flat();
+        // A distant tree is drawn only once. Wait for leaf images so the
+        // captured silhouette includes the canopy even on a cold cache.
+        const until=performance.now()+4000;
+        while(all.some(t=>t.lmat.map && !t.lmat.map.image?.width) && performance.now()<until)
+          await new Promise(done=>setTimeout(done,60));
+        if(all.some(t=>t.lmat.map && !t.lmat.map.image?.width))return;
+        for(const tpl of all)tpl.impostor=makeImpostor(tpl,tpl.bounds);
+        ezTemplates=templates;
+      }).catch(e => console.warn('ez-tree failed, using built-in trees', e));
     // photographed turf as the ground's fine detail, flattened to near-gray so fairway / rough / green keep their own colors
     const turf = img(EZ_ASSETS + 'grass.jpg').then(im => {
       const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
@@ -479,7 +494,8 @@ const View3D = (() => {
     // broadcast-style tracer: soft red glow, solid red line, hot pale center — camera-facing ribbons that taper with distance
     tracer = [makeRibbon(0xff3a22, 0.1, true), makeRibbon(0xff2a18, 0.95, false), makeRibbon(0xffd8c8, 0.8, false)];
     aimLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 3, gapSize: 3, transparent: true, opacity: 0.8 }));
-    scene.add(ball, ...tracer, aimLine);
+    targetRing = new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffe498,transparent:true,opacity:.94,depthWrite:false}));
+    scene.add(ball, ...tracer, aimLine,targetRing);
     grassTex = makeGrassTexture();
     // continuous loop for wind, ripples and the camera glide; idles when the 3D view isn't on screen
     const tick = t => {
@@ -618,7 +634,7 @@ const View3D = (() => {
     u.zenith.value.set(m.zenith); u.horizon.value.set(m.horizon); u.sunColor.value.set(m.sunColor); u.cover.value = m.clouds;
     u.ground.value.set(m.horizon).lerp(new THREE.Color(LIE_COLOR.trees), 0.5);
     u.sunDir.value.set(...m.sun).normalize();
-    scene.fog = new THREE.Fog(m.horizon, 320, 2300);
+    scene.fog = new THREE.Fog(m.horizon, 150, 1650);
     // image-based light from this sky (and a grassy ground) for the ball's gloss and the rocks
     if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene(), gnd = new THREE.Mesh(new THREE.CircleGeometry(2000, 16), new THREE.MeshBasicMaterial({ color: LIE_COLOR.rough }));
@@ -627,7 +643,7 @@ const View3D = (() => {
     if (scene.environment) scene.environment.dispose();
     scene.environment = pmrem.fromScene(envScene, 0.02).texture;
     gnd.geometry.dispose(); gnd.material.dispose();
-    scene.getObjectByName('hemi').intensity = m.hemiI;
+    scene.getObjectByName('hemi').intensity = m.hemiI*1.38;
     const sun = scene.getObjectByName('sun'), dir = new THREE.Vector3(...m.sun).normalize();
     sun.color.set(m.sunColor); sun.intensity = m.sunI;
     sun.target.position.copy(center); sun.position.copy(center).addScaledVector(dir, 600);
@@ -637,6 +653,7 @@ const View3D = (() => {
 
   function build(Courses, h, d) {
     const THREE = T();
+    flag?.material.map?.dispose();
     if (group) { scene.remove(group); group.traverse(o => { if (o.userData.shared) { o.customDepthMaterial?.dispose(); return; } if (o.userData.sharedMat) { o.geometry?.dispose(); return; } if (o.userData.sharedGeo) { o.material?.dispose(); return; } o.geometry?.dispose(); if (o.material !== undefined && ![grassTex, leafTex, barkTex, photoBark, ...Object.values(foliage)].includes(o.material.map)) o.material.dispose?.(); o.customDepthMaterial?.dispose(); }); }
     group = new THREE.Group(); scene.add(group);
     waters.forEach(w => w.target.dispose()); waters = []; pathSegs = []; tuftAt = ''; camCur = null; treeLOD = null;
@@ -648,7 +665,7 @@ const View3D = (() => {
 
     // terrain grid
     const xs = h.line.map(p => p[0]), ys = h.line.map(p => p[1]);
-    const x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 90, y0 = -40, y1 = Math.max(...ys) + 70, st = 2;   // ponytail: 2-yd grid keeps hole loads ~1 s on tablets; 1.5 gives crisper edges
+    const x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 90, y0 = -40, y1 = Math.max(...ys) + 70, st = innerWidth<800 ? 2 : 1.5;
     const center = V((x0 + x1) / 2, (y0 + y1) / 2, 0);
     setMood(MOOD[d.time] || MOOD.noon, center, Math.max(x1 - x0, y1 - y0) / 2 + 20);
     const nx = Math.ceil((x1 - x0) / st) + 1, ny = Math.ceil((y1 - y0) / st) + 1;
@@ -661,10 +678,14 @@ const View3D = (() => {
       const patch = Math.sin(x / 23 + 1.7 * Math.sin(y / 31)) * Math.sin(y / 19 - x / 41);   // broad patchiness
       const n = hash(i, j) - 0.5;
       if (lie === 'fairway' || lie === 'tee') {
-        if (Math.floor(loc(x, y).along / 12) % 2) c.offsetHSL(0, 0, 0.03);                 // mowing stripes
+        const {along,off}=loc(x,y);
+        // Two crossing mower passes follow the center line through doglegs.
+        const pass=t=>Math.tanh(4*Math.sin(t*Math.PI/10));
+        c.multiplyScalar(1.04 + .082*pass(along+.58*off) + .05*pass(along-.85*off));
         c.offsetHSL(0, 0, n * 0.015 + patch * 0.01);
       } else if (lie === 'green') {
-        if (Math.floor((x + y) / 4) % 2) c.offsetHSL(0, 0, 0.018);
+        const radius=Math.hypot(x-h.pin[0],y-h.pin[1]);
+        c.multiplyScalar(radius>Courses.GREEN_R-1.7 ? .83 : 1.05+.045*Math.sin((x+y)*.9));
         c.offsetHSL(0, 0, n * 0.008);
       } else if (lie === 'rough' || lie === 'cut') c.offsetHSL(patch * 0.012, 0.04 * patch, n * 0.04 + patch * 0.025);
       else if (lie === 'trees' || lie === 'ob') c.offsetHSL(patch * 0.015, 0.05 * patch, n * 0.05 + patch * 0.035);
@@ -682,7 +703,9 @@ const View3D = (() => {
     const tm = new THREE.MeshLambertMaterial({ vertexColors: true, map: grassTex });
     tm.onBeforeCompile = sh => {                 // sample the grass at two scales so close-up detail doesn't tile
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
-        diffuseColor *= texture2D(map, vMapUv) * texture2D(map, vMapUv * 0.23 + 0.37) * 1.12;
+        vec3 grain=texture2D(map,vMapUv).rgb;
+        vec3 broad=texture2D(map,mat2(.18,.14,-.14,.18)*vMapUv+.37).rgb;
+        diffuseColor.rgb *= mix(vec3(.98),grain*broad,.48)*1.13;
       #endif`);
     };
     const terrain = new THREE.Mesh(g, tm);
@@ -869,9 +892,18 @@ const View3D = (() => {
     const pz = groundAt(...h.pin);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 6), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
     pole.position.copy(V(h.pin[0], h.pin[1], pz + 1.5)); pole.castShadow = true; group.add(pole);
-    const fg = new THREE.BufferGeometry().setFromPoints([V(h.pin[0], h.pin[1], pz + 3), V(h.pin[0] + 1.4, h.pin[1], pz + 2.6), V(h.pin[0], h.pin[1], pz + 2.2)]);
-    flag = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: 0xffd84a, side: THREE.DoubleSide })); flag.castShadow = true; group.add(flag);
-    flagBase = fg.attributes.position.array.slice();
+    const cloth=canvasTex(384,224,(ctx,w,hgt)=>{
+      ctx.fillStyle='#f9c632';ctx.fillRect(0,0,w,hgt);
+      ctx.fillStyle='#16392e';ctx.fillRect(0,0,22,hgt);
+      ctx.fillRect(w-18,0,9,hgt);
+      ctx.font='bold 158px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(String(h.num),w*.51,hgt*.48);
+    });
+    const fg=new THREE.PlaneGeometry(1.4,.82,18,6);
+    flag=new THREE.Mesh(fg,new THREE.MeshLambertMaterial({map:cloth,side:THREE.DoubleSide}));
+    flag.position.copy(V(h.pin[0],h.pin[1],pz+2.58));
+    flag.castShadow=true;group.add(flag);
+    flagBase=fg.attributes.position.array.slice();
     const cup = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), new THREE.MeshBasicMaterial({ color: 0x111111 }));
     cup.rotation.x = -Math.PI / 2; cup.position.copy(V(h.pin[0], h.pin[1], pz + 0.03)); group.add(cup);
     // white out-of-bounds stakes down both sides, and red/white/blue 100/150/200 yd markers on the center line
@@ -900,6 +932,9 @@ const View3D = (() => {
     if (!renderer || !window.THREE) return false;
     lastArgs = [Courses, round, aim, carry, prog];
     if (!assetsReady) return false;                 // textures still loading (a fraction of a second); the loop retries
+    if(previousRound!==round){
+      previousRound=round;camFrom=camCur=settle=hitCam=shotCam=null;wasAnimating=false;aimKey=null;
+    }
     const h = round.h, key = round.course + '#' + h.num;
     if (key !== builtKey) { build(Courses, h, Hole3D.get(round.course, h.num) || defaultData(h)); builtKey = key; camFrom = null; }
     const cv = renderer.domElement, w = cv.clientWidth, ht = cv.clientHeight;
@@ -930,7 +965,7 @@ const View3D = (() => {
     const sc = Math.min(6, Math.max(3, camera.position.distanceTo(V(bp[0], bp[1], gz)) / 40)), R = BALL_R * sc, lift = teed ? PEG * sc * 0.8 : 0;
     ball.scale.setScalar(sc);
     ball.position.copy(V(bp[0], bp[1], Math.max(air ?? gz, gz) + R + lift));
-    ball.visible = !(round.done && Courses.dist(round.ball, h.pin) < 1);
+    ball.visible = !!animating || !(round.done && Courses.dist(round.ball, h.pin) < 1);
     peg.visible = teed; peg.scale.setScalar(sc); peg.position.copy(V(bp[0], bp[1], gz + lift / 2));
     const above = ball.position.y - R - gz;
     blob.visible = ball.visible && above < 3; blob.position.copy(V(bp[0], bp[1], gz + 0.015));
@@ -938,10 +973,21 @@ const View3D = (() => {
 
     const r = aim * Math.PI / 180, dir = [Math.sin(r), Math.cos(r)];
     if (!animating && !round.done && round.lie !== 'green') {
-      const line = [];
-      for (let i = 0; i <= 30; i++) { const x = round.ball[0] + dir[0] * carry * i / 30, y = round.ball[1] + dir[1] * carry * i / 30; line.push(V(x, y, groundAt(x, y) + 0.6)); }
-      setLine(aimLine, line); aimLine.visible = true;
-    } else aimLine.visible = false;
+      const id=[round.ball[0],round.ball[1],aim,carry].join('/');
+      if(aimKey!==id){
+        aimKey=id;
+        const line=[],ring=[];
+        const x=round.ball[0]+dir[0]*carry,y=round.ball[1]+dir[1]*carry;
+        for(let i=0;i<=64;i++){
+          const a=round.ball[0]+dir[0]*carry*i/64,b=round.ball[1]+dir[1]*carry*i/64;
+          line.push(V(a,b,groundAt(a,b)+.24));
+          const theta=i*Math.PI/32,rx=x+Math.cos(theta)*4,ry=y+Math.sin(theta)*4;
+          ring.push(V(rx,ry,groundAt(rx,ry)+.15));
+        }
+        setLine(aimLine,line);setLine(targetRing,ring);
+      }
+      aimLine.visible=targetRing.visible=true;
+    } else aimLine.visible=targetRing.visible=false;
 
     // camera: behind the ball looking down the aim line; holds still and tracks the ball during a shot
     if ((!animating || !camFrom) && !(round.done && camFrom)) {      // once holed, keep the last view instead of staring down the flagstick
@@ -1004,8 +1050,12 @@ const View3D = (() => {
     if (!animating) scatterTufts(Courses, h, [camFrom.look.x * 0.6 + camFrom.pos.x * 0.4, -(camFrom.look.z * 0.6 + camFrom.pos.z * 0.4)]);
     if (flag) {
       const a = flag.geometry.attributes.position, t = uTime.value;
-      a.setX(1, flagBase[3] + Math.sin(t * 4) * 0.08); a.setZ(1, flagBase[5] + Math.sin(t * 5.3) * 0.25); a.setY(1, flagBase[4] + Math.sin(t * 3.1) * 0.05);
-      a.needsUpdate = true;
+      for(let i=0;i<a.count;i++){
+        const u=flagBase[i*3]/1.4+.5,v=flagBase[i*3+1];
+        const wave=Math.sin(u*8-t*4+v*.85),flutter=Math.sin(u*14-t*6.4);
+        a.setXYZ(i,1.35*u-.05*u*wave,v-.09*u*u+.038*flutter*u,u*(.17*wave+.04*flutter));
+      }
+      a.needsUpdate=true;flag.geometry.computeVertexNormals();
     }
     updateTreeLOD();
     renderReflections();
