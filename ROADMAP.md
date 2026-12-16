@@ -29,7 +29,8 @@ The biggest unknown is the camera pipeline outside simulation.
 ## Game and product
 
 - [ ] Shot dispersion and miss patterns from real swing data instead of averages
-- [ ] More courses, wind and lie effects, practice range and a scoring history
+- [x] Wind, temperature and altitude effects
+- [ ] More courses, lie effects, practice range and a scoring history
 - [ ] Per-player calibration of speed and tempo
 - [ ] Install as a home-screen web app (PWA) with offline models
 - [ ] Optional ML ball and club tracker, if the mat approach hits a ceiling

@@ -25,7 +25,8 @@ Swing a club over a color-changing mat. A camera reads the mark the strike leave
 
 - **Strike detection** (`strikedet.js`): finds the lasting color change next to the ball spot while rejecting shadows, exposure flicker, passing clubs and practice swings. Pure JS, about 0.05 ms per frame on 160x120 video, so it runs live on a phone.
 - **Club reading** (`clubreader.js`, `textdetect.js`): PaddleOCR PP-OCRv4 detector and recognizer run on-device through onnxruntime-web. It reads iron numbers and wedge lofts from the sole of a club and offers them as a tap-to-accept suggestion.
-- **Physics** (`sim.js`): per-club speed, smash factor, launch and spin, then ball flight, with a speed knob for per-player calibration.
+- **Physics** (`sim.js`): per-club speed, smash factor, launch and spin, then ball flight with drag, spin lift and spin decay, with a speed knob for per-player calibration.
+- **Wind and air** (`sim.js`, `index.html`): wind speed and direction, temperature and altitude sliders. Drag and lift act on the ball's speed through the air, so a headwind costs carry, a crosswind pushes the ball sideways and thin air flies farther. On a course the wind is fixed to the hole; on the range it is relative to the shot. A wind arrow shows on the range and on the 2D and 3D course views. In offline tests a 15 mph wind moves a 244-yard driver carry to 217 yards into the wind and 260 yards downwind (`node wind_test.js`).
 - **Courses** (`courses.js`, `view3d.js`, `holes3d/`): three 9-hole courses (Pine Hollow, Saltmarsh Links, The Templates) rendered in 3D, plus putting.
 - **Phone link**: a phone pairs with the game page over WebRTC (PeerJS) and sends forearm motion and camera events.
 
@@ -51,6 +52,7 @@ Needs only a static server.
 python3 -m http.server 8766
 # open http://localhost:8766/index.html
 node check.js   # physics and club-reading checks
+node wind_test.js   # wind and air-density checks
 ```
 
 Test pages (open the same way): `strike_test.html` (strike detector), `club_test2.html` (club reader), `real_test.html`, `det_test.html`.
