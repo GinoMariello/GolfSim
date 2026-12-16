@@ -57,7 +57,7 @@ function StrikeDet(opt) {
 
   // motion / colour-change / ball-core measures for the zone around the ball
   function scan(px, gain) {
-    let n = 0, moved = 0, marked = 0, coreN = 0, coreCh = 0;
+    let n = 0, moved = 0, colored = 0, coreN = 0, coreCh = 0;
     const mask = new Uint8Array(W * H), rc = Math.max(3, o.roi * 0.35);
     for (let y = Z.y0; y < Z.y1; y++) for (let x = Z.x0; x < Z.x1; x++) {
       const i = y * W + x, j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1, lum = s / 3; n++;
@@ -66,11 +66,15 @@ function StrikeDet(opt) {
       const still = dl <= o.motionThr * 0.5 && mc[i] < o.mcMax;                // pixels still moving, or that moved over several recent frames, can't be a mark (club, arms, body)
       let ch = false;
       if (lum > o.minLum) ch = Math.abs(px[j] * 255 / s - bc[i * 3]) + Math.abs(px[j + 1] * 255 / s - bc[i * 3 + 1]) > o.chromaThr;
-      if (!ch && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr) ch = true;
-      if (ch && still) { mask[i] = 1; marked++; }
+      if (ch && still) { mask[i] = 1; colored++; }
+      else if (!ch && still && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr) mask[i] = 2;
       const dx = x - o.ball.x, dy = y - o.ball.y;
       if (dx * dx + dy * dy <= rc * rc) { coreN++; if (ch || Math.abs(lum / gain - bc[i * 3 + 2]) > o.motionThr * 1.2) coreCh++; }
     }
+    // Prefer a visible color stripe over brightness-only changes from a
+    // moving shadow. Retain brightness detection for single-color velvet.
+    const useBrightness = colored < n * o.markMin;
+    for (let i = 0; i < mask.length; i++) if (mask[i] === 2) mask[i] = useBrightness ? 1 : 0;
     // A shaft crossing the reference frame leaves a thin line connected
     // to the stripe. Reject narrow runs before measuring its bounding box.
     const thick = new Uint8Array(W * H);
@@ -120,7 +124,10 @@ function StrikeDet(opt) {
       if (hasMark && sc.core > o.slowCore && sc.motion < 0.01) { if (++calm >= 4) { calm = 0; state = 'done'; return { type: 'strike', t, mask: sc.mask, slow: true }; } } else calm = 0;
       return null;
     }
-    if (hasMark) { markSince ||= t; if (sc.marked * (W * H) > bestN) { bestN = sc.marked * (W * H); bestMask = sc.mask; } } else markSince = 0;
+    if (hasMark) {
+      markSince ||= t;
+      if (sc.marked > bestN) { bestN = sc.marked; bestMask = sc.mask; }
+    } else markSince = 0;
     if (sc.motion < 0.01) quietSince ||= t; else quietSince = 0;
     if (markSince && t - markSince >= o.persistMs) { state = 'done'; clear = 0; return { type: 'strike', t, mask: bestMask || sc.mask, slow: false }; }
     if ((quietSince && t - quietSince > o.quietMs) || t - tSwing > o.maxSwingMs) { state = 'idle'; return { type: 'practice', t }; }

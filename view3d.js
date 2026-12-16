@@ -903,7 +903,13 @@ const View3D = (() => {
     const h = round.h, key = round.course + '#' + h.num;
     if (key !== builtKey) { build(Courses, h, Hole3D.get(round.course, h.num) || defaultData(h)); builtKey = key; camFrom = null; }
     const cv = renderer.domElement, w = cv.clientWidth, ht = cv.clientHeight;
-    if (cv.width !== Math.round(w * renderer.getPixelRatio())) { renderer.setSize(w, ht, false); camera.aspect = w / ht; camera.updateProjectionMatrix(); }
+    if (!w || !ht) return false;
+    const ratio = renderer.getPixelRatio();
+    if (cv.width !== Math.floor(w * ratio) || cv.height !== Math.floor(ht * ratio)) {
+      renderer.setSize(w, ht, false);
+      camera.aspect = w / ht;
+      camera.updateProjectionMatrix();
+    }
 
     const last = round.shots[round.shots.length - 1], animating = prog < 1 && last;
     let bp = round.ball, air = null, trace = [];

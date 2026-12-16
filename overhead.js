@@ -138,7 +138,7 @@ const Overhead = (() => {
          error>0.025+0.13*(c.x-a.x) || mph<3 || mph>140) return;
       const impact=a.t-a.x*dt/(c.x-a.x);
       if(!candidate || impact-candidate.impact>100 || Math.abs(b.x)<candidate.center)
-        candidate={mph,impact,center:Math.abs(b.x),marker:!p.kind};
+        candidate={mph,impact,pathDeg:Math.atan2(c.y-a.y,c.x-a.x)*180/Math.PI,center:Math.abs(b.x),marker:!p.kind};
     }
     function take(t){
       const value=candidate; candidate=null;points=[];

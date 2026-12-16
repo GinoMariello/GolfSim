@@ -51,15 +51,29 @@ select, input[type=text] { background: var(--turf-2); border: 1px solid var(--li
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 /* host */
-#host { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; height: 100%; }
-@media (max-width: 820px) { #host { grid-template-columns: 1fr; height: auto; } .viewwrap { height: 60vh; } }
+#host { display: grid; grid-template-rows:minmax(0,1fr); grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; height: 100%; }
+@media (max-width: 820px) { #host { grid-template-columns: 1fr; grid-template-rows:auto; height: auto; } #host .viewwrap:not(.expanded) { height: 60vh; } }
 .viewwrap { position: relative; width: 100%; height: 100%; min-height: 320px; background: var(--turf); border-radius: 12px; overflow: hidden; }
 .viewwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #viewToggle, #camToggle { position: absolute; top: 10px; right: 10px; z-index: 1; font: 700 16px var(--display); letter-spacing: .08em; background: #0d1a14cc; }
 #camToggle { right: 70px; }
+#fullView { position:absolute; z-index:2; bottom:max(12px,env(safe-area-inset-bottom)); right:max(12px,env(safe-area-inset-right)); background:#0d1a14ed; font-weight:600; }
+#courseView.expanded { position:fixed; inset:0; height:100%; min-height:0; width:100%; z-index:100; border-radius:0; }
+body.expanded { overflow:hidden; }
+#courseView.expanded #fullView { top:max(10px,env(safe-area-inset-top)); bottom:auto; }
+#courseView.expanded #viewToggle { display:none; }
+#courseView.expanded #camToggle { right:calc(152px + env(safe-area-inset-right)); top:max(10px,env(safe-area-inset-top)); }
+#playBar { position:absolute; z-index:2; bottom:max(12px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); display:flex; align-items:center; justify-content:center; flex-wrap:wrap; width:max-content; max-width:94%; gap:6px; padding:7px 10px; border-radius:12px; background:#0d1a14ed; }
+#playBar #holeMsg { margin:0 8px; max-width:42vw; color:var(--chalk); }
+@media(max-width:600px) {
+  #playBar #holeMsg { order:-1; max-width:none; width:100%; text-align:center; }
+  #playBar button, #playBar select { padding:8px; }
+  #courseView.expanded #windHud { top:66px; }
+}
 #windHud { position: absolute; top: 10px; left: 10px; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: #0d1a14cc; font: 600 13px var(--mono); color: var(--flag); pointer-events: none; }
 #windHud span { display: inline-block; font-size: 22px; line-height: 1; }
 #holeGuide { margin: 0; font-size: 13px; color: var(--chalk); }
+@media (min-width:821px) { .side { overflow-y:auto; } }
 .side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .card { background: var(--turf); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
 .board { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
@@ -144,9 +158,11 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 
 <!-- RANGE SCREEN -->
 <section id="host" hidden>
-  <div class="viewwrap">
+  <div class="viewwrap" id="courseView">
     <canvas id="range" aria-label="Range or hole map showing the last shot"></canvas>
     <canvas id="range3d" aria-label="3D view of the hole" hidden></canvas>
+    <button id="fullView" hidden aria-pressed="false" title="Fullscreen (F)">⛶ Fullscreen</button>
+    <div id="playBar" hidden></div>
     <button id="viewToggle" hidden>3D</button>
     <button id="camToggle" hidden>Cam: Behind</button>
     <div id="windHud" hidden><span id="windArrow">↑</span><b id="windTxt"></b></div>
@@ -244,8 +260,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js"></script>
-<script src="strikedet.js"></script>
-<script src="overhead.js?v=angled1"></script>
+<script src="strikedet.js?v=shadow1"></script>
+<script src="overhead.js?v=pathcheck1"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="courses.js"></script>
@@ -259,7 +275,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
 <script src="hole3d.js"></script>
-<script src="view3d.js"></script>
+<script src="view3d.js?v=fullscreen1"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const c of Object.keys(Courses.COURSES)) Courses.COURSES[c].holes.forEach((_, i) => {
@@ -475,7 +491,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       if(now-lastDraw>=33){lastDraw=now;draw();}
       if(publish && now-lastReport>=(file?250:500)){
         lastReport=now;
-        publish({fps,state:taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?'Ready':'Standard camera'});
+        publish({fps,state:taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!fps?'Checking frame rate':!file && fps<55?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'});
       }
     },()=>{
       close();statusEl.textContent='Camera stopped. Reload to reconnect.';
@@ -529,10 +545,14 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     // Count actual media timestamps around the strike, independent of playback rate.
     const cadenceOK=!file || (recentIntervals.length>=20 &&
       recentIntervals.filter(dt=>dt>=3.7 && dt<=4.7).length>=recentIntervals.length*0.6);
-    const measured = plane && cadenceOK ? optical.take(now) : null;
+    const track = plane && cadenceOK ? optical.take(now) : null;
+    // A shadow can pass the shape test. Reject gross disagreement between
+    // the near-impact trajectory and the stripe instead of inventing a direction.
+    const conflict = track && Math.abs(track.pathDeg - m.path) > 20;
+    const measured = conflict ? null : track;
     if(plane){
       waiting={mask:ev.mask,clean,marked:base,time:now};
-      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical' : ' · Speed unavailable. Need three clear clubhead frames.';
+      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical' : ' · Speed unavailable. Need three clear clubhead frames.';
       statusEl.textContent += ' Brush the pad clean to rearm.';
     }
     onReading({ type: 'cam', t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
@@ -860,7 +880,49 @@ function drawHole(prog) {
   ctx.fillText(`${Math.round(Courses.dist(round.ball, h.pin))} yd to pin · ${round.lie}`, 10 * dpr, H - 10 * dpr);
 }
 
+function bindFullscreen(){
+  const view=$('courseView'), toggle=$('fullView'), bar=$('playBar');
+  const controls=['club','aimL','aimR','puttBtn','nextHole','holeMsg'].map(id=>{
+    const el=$(id), slot=document.createComment(id);
+    el.before(slot);
+    return {el,slot};
+  });
+  const active=()=>document.fullscreenElement===view || document.webkitFullscreenElement===view;
+  function display(on){
+    view.classList.toggle('expanded',on);
+    document.body.classList.toggle('expanded',on);
+    document.querySelector('#host .side').inert=on;
+    for(const {el,slot} of controls) on ? bar.append(el) : slot.after(el);
+    bar.hidden=!on;
+    toggle.textContent=on?'Exit fullscreen':'⛶ Fullscreen';
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.focus({preventScroll:true});
+    requestAnimationFrame(()=>drawRange());
+  }
+  toggle.onclick=async()=>{
+    if(active()){
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else if(view.classList.contains('expanded')) display(false);
+    else {
+      const request=view.requestFullscreen || view.webkitRequestFullscreen;
+      if(request){
+        try {await request.call(view);return;} catch { /* use the viewport on restricted browsers */ }
+      }
+      display(true);
+    }
+  };
+  for(const name of ['fullscreenchange','webkitfullscreenchange'])
+    document.addEventListener(name,()=>display(!!active()));
+  document.addEventListener('keydown',e=>{
+    if(toggle.hidden || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if(e.key==='Escape' && !active() && view.classList.contains('expanded')) display(false);
+    if(e.key.toLowerCase()==='f' && !e.target.closest('input,select,textarea,[contenteditable]')){
+      e.preventDefault(); toggle.click();
+    }
+  });
+}
 function bindCourse() {
+  bindFullscreen();
   for (const name of Object.keys(Courses.COURSES)) $('courseSel').add(new Option(`${name} · par ${Courses.par(name)} · ${Courses.yards(name)} yd`, name));
   $('tabRange').onclick = () => setMode('range');
   $('tabCourse').onclick = () => setMode('course');
@@ -940,7 +1002,7 @@ function drawRange(prog = 1) {
   const cv = $('range'), dpr = devicePixelRatio || 1, in3d = mode === 'course' && round && use3d;
   $('viewToggle').hidden = mode !== 'course';
   $('viewToggle').textContent = use3d ? '2D' : '3D';
-  $('camToggle').hidden = !in3d;
+  $('camToggle').hidden = $('fullView').hidden = !in3d;
   { const e = knob('kWindMph'), on = mode === 'course' && round && e > 0;   // course wind HUD: arrow turned into the screen frame (3D looks along the aim; the map has the hole direction up)
     $('windHud').hidden = !on;
     if (on) { $('windArrow').style.transform = `rotate(${knob('kWindDir') - (in3d ? aim : 0)}deg)`; $('windTxt').textContent = e + ' mph'; } }
