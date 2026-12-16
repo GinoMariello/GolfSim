@@ -194,6 +194,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
       <label class="knob">Your speed vs average <output id="oSpeedPct">100%</output><input type="range" id="kSpeedPct" min="60" max="140" value="100"></label>
       <label class="knob">Wind speed <output id="oWindMph">0 mph</output><input type="range" id="kWindMph" min="0" max="40" value="0"></label>
       <label class="knob">Wind blows toward <output id="oWindDir">0° tail</output><input type="range" id="kWindDir" min="-180" max="180" step="15" value="0"></label>
+      <label class="knob">Temperature <output id="oTempF">70°F</output><input type="range" id="kTempF" min="30" max="110" value="70"></label>
+      <label class="knob">Altitude <output id="oAltFt">0 ft</output><input type="range" id="kAltFt" min="0" max="8000" step="250" value="0"></label>
       <label class="knob">Sensor: mph per 100°/s <output id="oSensorK">9.0</output><input type="range" id="kSensorK" min="4" max="16" step="0.1" value="9"></label>
       <label class="knob">Face follows path <output id="oFaceRatio">0.6</output><input type="range" id="kFaceRatio" min="0" max="1" step="0.05" value="0.6"></label>
       <label class="knob">Target direction on video <output id="oTarget">0°</output><input type="range" id="kTarget" min="-180" max="180" value="0"></label>
@@ -252,7 +254,8 @@ for (const c of Object.keys(Courses.COURSES)) Courses.COURSES[c].holes.forEach((
 const $ = id => document.getElementById(id);
 const PREFIX = 'matrange-v1-';
 const knob = id => +$(id).value;
-const env = () => ({ windMph: knob('kWindMph'), windDir: knob('kWindDir') });   // wind relative to the shot line: 0 = tailwind, 90 = to the right
+const env = () => ({ windMph: knob('kWindMph'), windDir: knob('kWindDir'),
+  rho: 1.225 * Math.exp(-knob('kAltFt') * 0.3048 / 8434) * 288.15 / ((knob('kTempF') - 32) * 5 / 9 + 273.15) });   // standard atmosphere, 15°C at sea level = 1.225   // wind relative to the shot line: 0 = tailwind, 90 = to the right
 
 // ---------- mat camera: finds impact + the color mark ----------
 // ponytail: frame-difference vs a "clean mat" reference; assumes the mark stays until the next swing.
@@ -675,6 +678,11 @@ function drawRange(prog = 1) {
   ctx.fillStyle = '#16301f'; ctx.fillRect(0, 0, W, H);
   for (let y = 0; y < maxY; y += 25) { if ((y / 25) % 2) { ctx.fillStyle = '#1a3724'; ctx.fillRect(0, by - (y + 25) * ys, W, 25 * ys); } }
   ctx.font = `${12 * dpr}px "IBM Plex Mono", monospace`; ctx.textAlign = 'left';
+  { const e = env(); if (e.windMph) {                       // wind arrow, top right: points where the wind blows (up = toward the target)
+    const ax = W - 40 * dpr, ay = 40 * dpr, a = e.windDir * Math.PI / 180, dx = Math.sin(a) * 18 * dpr, dy = -Math.cos(a) * 18 * dpr;
+    ctx.strokeStyle = ctx.fillStyle = '#ffd84a'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.moveTo(ax - dx, ay - dy); ctx.lineTo(ax + dx, ay + dy); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ax + dx, ay + dy, 4 * dpr, 0, 7); ctx.fill();
+    ctx.textAlign = 'center'; ctx.fillText(e.windMph + ' mph', ax, ay + 36 * dpr); ctx.textAlign = 'left'; } }
   for (let y = 50; y <= 250; y += 50) {
     const [, py] = P(0, y);
     ctx.strokeStyle = '#2d5238'; ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
@@ -697,7 +705,7 @@ function drawRange(prog = 1) {
 }
 
 function bindKnobs() {
-  const fmt = { kSpeedPct: v => v + '%', kSensorK: v => (+v).toFixed(1), kFaceRatio: v => (+v).toFixed(2), kTarget: v => v + '°', kRoi: v => v, kThr: v => v, kWindMph: v => v + ' mph', kWindDir: v => v + '°' + (+v === 0 ? ' tail' : Math.abs(v) === 180 ? ' head' : v > 0 ? ' right' : ' left') };
+  const fmt = { kSpeedPct: v => v + '%', kSensorK: v => (+v).toFixed(1), kFaceRatio: v => (+v).toFixed(2), kTarget: v => v + '°', kRoi: v => v, kThr: v => v, kTempF: v => v + '°F', kAltFt: v => v + ' ft', kWindMph: v => v + ' mph', kWindDir: v => v + '°' + (+v === 0 ? ' tail' : Math.abs(v) === 180 ? ' head' : v > 0 ? ' right' : ' left') };
   for (const id in fmt) {
     const el = $(id), out = $('o' + id.slice(1));
     try { const s = localStorage.getItem('mr-' + id); if (s !== null) el.value = s; } catch {}
