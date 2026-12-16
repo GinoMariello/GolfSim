@@ -268,7 +268,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <script src="camera-tools.js?v=edges2"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
-<script src="courses.js"></script>
+<script src="courses.js?v=score2"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
@@ -890,7 +890,8 @@ function drawScorecard() {
     i => i < holes.length && scores[i] != null ? (scores[i] < holes[i].par ? 'under' : scores[i] > holes[i].par ? 'over' : '') : '');
   if (played.length) {
     const d = played.reduce((a, b) => a + b, 0) - parPlayed;
-    row('±', [...holes.map(() => null), d === 0 ? 'E' : (d > 0 ? '+' : '') + d]);
+    const relative = n => n === 0 ? 'E' : (n > 0 ? '+' : '') + n;
+    row('±', [...holes.map((h,i) => scores[i] == null ? null : relative(scores[i]-h.par)), relative(d)]);
   }
 }
 
