@@ -909,14 +909,14 @@ const View3D = (() => {
     let bp = round.ball, air = null, trace = [];
     if (last) {
       const z0 = groundAt(...last.from), n = animating ? Math.max(2, Math.round(last.pts.length * prog)) : last.pts.length;
-      if (last.landAt == null) {               // where the ball first touches down: the tracer stops there, like on TV
+      if (last.landAt == null) {               // where the ball first touches down (landAt 0 = putt or roller, no tracer); the tracer keeps going through the bounces and roll
         let apex = 0; for (let i = 1; i < last.pts.length; i++) if (last.pts[i][2] > last.pts[apex][2]) apex = i;
         last.landAt = last.pts.length - 1;
         for (let i = apex; i < last.pts.length; i++) if (last.pts[i][2] <= groundAt(last.pts[i][0], last.pts[i][1]) - z0 + 0.3) { last.landAt = i; break; }
         if (last.pts[apex][2] < 2) last.landAt = 0;   // putts and rollers: no tracer
       }
       const pts = last.pts.slice(0, n).map(([x, y, z]) => V(x, y, Math.max(z0 + (z || 0), groundAt(x, y))));
-      trace = pts.slice(0, Math.min(n, last.landAt + 1));
+      trace = last.landAt === 0 ? pts.slice(0, 1) : pts;
       if (animating) { bp = last.pts[n - 1]; air = pts[n - 1].y; }
     }
     // real-size ball: a little larger up close so it reads on screen, shrinking into the distance like on TV
