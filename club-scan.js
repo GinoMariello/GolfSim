@@ -173,9 +173,8 @@ const ClubScan=(()=>{
   }
   // Same channel-major layout as the offline trainer. Each convolution
   // writes directly into a zero-initialized ReLU / max-pool output.
-  function classify(input,holes){
-    const {params,chars}=clubGlyphs;
-    let w=24,h=32,channels=1;
+  function network(input,params,w){
+    let h=32,channels=1;
     for(const [layer,count] of [8,16,24].entries()){
       const weights=params[layer*2],bias=params[layer*2+1];
       const next=new Float32Array(count*w*h/4);
@@ -198,6 +197,11 @@ const ClubScan=(()=>{
       for(let k=0;k<input.length;k++)bias+=input[k]*params[6][i*input.length+k];
       return bias;
     });
+    return scores;
+  }
+  function classify(input,holes){
+    const {params,chars}=clubGlyphs;
+    const scores=network(input,params,24);
     // Reject confident predictions with incompatible enclosed spaces.
     const peak=Math.max(...scores);
     const confidence=1/scores.reduce((s,n)=>s+Math.exp(n-peak),0);
@@ -282,6 +286,57 @@ const ClubScan=(()=>{
     const club=Sim.clubFromText(ch);
     return count>=2&&club?{club,method:'Stamp'}:null;
   }
+  // Locate markings by contrast, then read the shaded metal around each one.
+  // The model's final output is a rejection class for unrelated details.
+  function readSole(raw,contrast){
+    const {gray,w,h,quantile}=contrast;
+    const mid=quantile(.5), patches=[];
+    for(const polarity of [-1,1]){
+      const range=polarity*((polarity<0?quantile(.009):quantile(.991))-mid);
+      if(range<18)continue;
+      for(const fraction of [.28,.48,.68]){
+        const mask=gray.map(v=>+(polarity*(v-mid)>range*fraction));
+        const candidates=blobs(mask,w,h).filter(b=>{
+          const W=b.x1-b.x0+1,H=b.y1-b.y0+1,d=Math.max(W,H);
+          return b.x0>1&&b.y0>1&&b.x1<w-2&&b.y1<h-2&&d>h*.22&&d<h*.91&&
+            W>H*.12&&H>W*.12&&b.area>W*H*.07&&b.area<W*H*.84&&b.area>w*h*.004;
+        });
+        if(candidates.length!==1)continue;
+        const b=candidates[0],x=(b.x1+b.x0)/2,y=(b.y1+b.y0)/2;
+        const size=Math.hypot(b.x1-b.x0,b.y1-b.y0);
+        const prev=patches.find(p=>Math.hypot(p.x-x,p.y-y)<size*.12&&Math.abs(p.size-size)<size*.25);
+        if(prev)prev.count++;
+        else patches.push({x,y,size,count:1});
+      }
+    }
+    const stable=patches.filter(p=>p.count>=2);
+    if(stable.length!==1)return null;
+    const {x,y,size}=stable[0];
+    const predictions=[];
+    // Require agreement across small changes in orientation, scale and polarity.
+    for(const [scale,angle,sign] of [[1.22,0,1],[1.48,0,-1],[1.72,0,1],[1.4,-.22,1],[1.4,.22,-1]]){
+      const a=Math.cos(angle)*size*scale/32,b=Math.sin(angle)*size*scale/32;
+      const input=new Float32Array(1024);
+      let sum=0,sq=0;
+      for(let j=0;j<32;j++)for(let i=0;i<32;i++){
+        const xx=Math.min(w-1,Math.max(0,Math.round(x+(i-15.5)*a-(j-15.5)*b)));
+        const yy=Math.min(h-1,Math.max(0,Math.round(y+(j-15.5)*a+(i-15.5)*b)));
+        const v=raw.gray[yy*w+xx];
+        input[j*32+i]=v;sum+=v;sq+=v*v;
+      }
+      const avg=sum/1024,sd=Math.sqrt(Math.max(36,sq/1024-avg*avg));
+      for(let i=0;i<input.length;i++)input[i]=Math.max(-3,Math.min(3,sign*(input[i]-avg)/sd));
+      const scores=network(input,soleModel,32);
+      const best=Math.max(...scores),idx=scores.indexOf(best);
+      const confidence=1/scores.reduce((s,n)=>s+Math.exp(n-best),0);
+      if(confidence>.95){
+        if(idx===6)return null;
+        predictions.push(idx);
+      }
+    }
+    if(predictions.length<4||new Set(predictions).size!==1)return null;
+    return {club:Sim.clubFromText(String(4+predictions[0])),method:'Stamp'};
+  }
   async function read(c){
     // Require the same segmentation and label at multiple contrast levels.
     // A single OCR guess on chrome can be very confident and still be wrong.
@@ -305,6 +360,10 @@ const ClubScan=(()=>{
       if(!first||first[1]<min||first[1]<3*(second?.[1]||0))return null;
       return {club:first[0],method:'Stamp'};
     }
+    // Global library contrast can be low even with a clearly visible small stamp.
+    const raw=tones(c,false);
+    if(raw.quantile(.995)-raw.quantile(.005)<16)return null;
+    cache.set(0,raw);
     collect(c,false,false);
     if(votes.size===1&&result(2))return result(2);
     collect(c,true,false);
@@ -312,6 +371,10 @@ const ClubScan=(()=>{
     collect(c,false,true);
     collect(c,true,true);
     if(result(3))return result(3);
+    if(typeof soleModel!=='undefined'){
+      const photo=readSole(raw,raw)||readSole(raw,cache.get(1));
+      if(photo&&(!votes.size||votes.has(photo.club)))return photo;
+    }
     const found=locateStamp(cache.get(0))||locateStamp(cache.get(1));
     if(found&&(!votes.size||votes.has(found.club)))return found;
     if(votes.size)return null;
@@ -412,7 +475,7 @@ const ClubScan=(()=>{
 
           if(!hit){if(++empty>=3)lastSeen='';}else empty=0;
           if(hit?.club===lastSeen)hit=null;
-        }else if(!hit&&desc.signature)hit=await read(c);
+        }else if(!hit)hit=await read(c);
         if(token!==generation)return;
         const confirmed=vote(hit);
         if(confirmed){
