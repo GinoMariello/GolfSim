@@ -82,7 +82,7 @@ const ClubScan=(()=>{
   // Only read a short, isolated marking. Model names and logos are not clubs.
   // Extract central, similarly sized glyphs against the local metal tone.
   // Normalize narrow engravings before comparing them with printed fonts.
-  function ink(c,ratio,local=false){
+  function tones(c,local){
     const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data;
     const gray=new Uint8Array(w*h),hist=new Uint32Array(256);
     for(let i=0;i<gray.length;i++){
@@ -103,18 +103,28 @@ const ClubScan=(()=>{
       }
     }
     function quantile(f){let n=f*gray.length;for(let j=0;j<256;j++)if((n-=hist[j])<=0)return j;}
-    const dark=quantile(.04),mid=quantile(.55);
-    if(mid-dark<30)return;
+    return {gray,quantile,w,h};
+  }
+  function ink(c,ratio,local=false,adaptive=false,prepared=tones(c,local)){
+    const {gray,quantile,w,h}=prepared;
+    const dark=quantile(adaptive ? .012:.04),mid=quantile(.55);
+    if(mid-dark<(adaptive?16:30))return;
     const mask=gray.map(g=>Number(g<dark+ratio*(mid-dark)));
     const parts=blobs(mask,w,h).filter(b=>{
       const W=b.x1-b.x0+1,H=b.y1-b.y0+1;
-      return H>h*.31&&H<h*.99&&W>H*.09&&W<H*1.45&&b.area>W*H*.09&&b.area<W*H*.87&&
+      return H>h*(adaptive ? .23:.31)&&H<h*.99&&W>H*.09&&W<H*1.45&&b.area>W*H*.09&&b.area<W*H*.87&&
         b.x0>0&&b.x1<w-1&&b.y0>0&&b.y1<h-1;
     }).sort((a,b)=>a.x0-b.x0);
     if(!parts.length||parts.length>3)return;
     // Reject a busy background, where grooves and shaft edges can resemble digits.
     const area=parts.reduce((s,b)=>s+b.area,0);
-    if(mask.reduce((s,p)=>s+p,0)>area*2.8)return;
+    if(adaptive){
+      // Metal edges at the frame boundary need not invalidate a central stamp.
+      let clutter=0;
+      for(let y=Math.floor(h*.15);y<h*.85;y++)
+        for(let x=Math.floor(w*.25);x<w*.75;x++)clutter+=mask[y*w+x];
+      if(clutter>area*1.65||area<w*h*.012)return;
+    }else if(mask.reduce((s,p)=>s+p,0)>area*2.8)return;
     const height=Math.max(...parts.map(b=>b.y1-b.y0+1));
     if(parts.some(b=>b.y1-b.y0<height*.6)||Math.abs((parts[0].x0+parts.at(-1).x1)/2-w/2)>w*.21)return;
     const out=document.createElement('canvas');out.width=parts.length*88+40;out.height=170;
@@ -227,26 +237,41 @@ const ClubScan=(()=>{
   async function read(c){
     // Require the same segmentation and label at multiple contrast levels.
     // A single OCR guess on chrome can be very confident and still be wrong.
-    for(const local of [false,true]){
-      const hit=readContrast(c,local);
-      if(hit!==undefined)return hit;
-    }
-    return null;
-  }
-  function readContrast(c,local){
     const votes=new Map();
-    for(const ratio of [.24,.34,.44,.54]){
-      const clean=ink(c,ratio,local);
-      if(!clean)continue;
-      const text=shapeRead(clean);
-      if(!/^([1-9]|[1-9][0-9]|[1-9][WHI]|[PGASL]W?|D|DR)$/.test(text))continue;
-      const club=Sim.clubFromText(text);
-      if(club)votes.set(club,(votes.get(club)||0)+1);
+    const cache=new Map();
+    function collect(source,local,adaptive){
+      const key=(source===c?0:2)+Number(local);
+      if(!cache.has(key))cache.set(key,tones(source,local));
+      for(const ratio of (adaptive?[.2,.35,.5,.65,.8]:[.24,.34,.44,.54])){
+        const clean=ink(source,ratio,local,adaptive,cache.get(key));
+        if(!clean)continue;
+        const text=shapeRead(clean);
+        // An isolated line is easily mistaken for a 1 on a reflective sole.
+        if(!/^([3-9]|[4-6][0-9]|[35]W|4H|[4-9]I|[PGASL]W?|D)$/.test(text))continue;
+        const club=Sim.clubFromText(text);
+        if(club)votes.set(club,(votes.get(club)||0)+1);
+      }
     }
-    if(!votes.size)return undefined;
-    if(votes.size!==1)return null;
-    const [club,n]=votes.entries().next().value;
-    return n>=2?{club,method:'Stamp'}:null;
+    function result(min){
+      const [first,second]=[...votes].sort((a,b)=>b[1]-a[1]);
+      if(!first||first[1]<min||first[1]<3*(second?.[1]||0))return null;
+      return {club:first[0],method:'Stamp'};
+    }
+    collect(c,false,false);
+    if(votes.size===1&&result(2))return result(2);
+    collect(c,true,false);
+    if(votes.size===1&&result(2))return result(2);
+    collect(c,false,true);
+    collect(c,true,true);
+    if(votes.size)return result(3);
+    // White paint on a dark finish. Do not override conflicting dark marks.
+    const inv=document.createElement('canvas');inv.width=c.width;inv.height=c.height;
+    const g=inv.getContext('2d');
+    g.drawImage(c,0,0);g.globalCompositeOperation='difference';
+    g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+    collect(inv,false,true);
+    collect(inv,true,true);
+    return result(3);
   }
   function consensus(){
     let last='',n=0;
@@ -262,7 +287,7 @@ const ClubScan=(()=>{
     try{bag=JSON.parse(localStorage.getItem(key))||{};}catch{}
     const ui=document.createElement('div');ui.className='bag';
     ui.innerHTML=`<div class="row"><button data-x="scan">Scan club</button><label><input type="checkbox" data-x="watch"> Watch saved views &amp; tape</label></div>
-      <p class="muted">For Scan club, fill the box with the upright number on the sole. Watch mode recognizes saved views or optional tape. Keep still for three reads. Clear the camera before swinging.</p>
+      <p class="muted">No saved club needed. Hold the sole close with just its number upright in the middle of the box. Tilt to avoid glare. Watch mode recognizes saved views or optional tape. Keep still for three reads. Clear the camera before swinging.</p>
       <details><summary>My clubs · saved on this device</summary>
         <p>Frame a distinctive marking the same way each time. Save up to three views per club. Only image features are stored in this browser.</p>
         <div class="row"><select aria-label="Club to save" data-x="club"></select><button data-x="save">Save view</button></div>
