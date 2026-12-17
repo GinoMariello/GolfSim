@@ -142,6 +142,12 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 .swingReview [data-id=rate] {margin-left:auto}
 .swingReview p {font-size:13px;margin:8px 0 0}
 #reviewButton,#phoneReview {color:var(--flag);font-weight:600;margin:6px 0}
+.bag {margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px}
+.bag p,.bag label,#clubAdvice {font-size:13px;line-height:1.4}
+.bag summary,#clubAdvice {color:var(--flag);cursor:pointer}
+.bag p:empty {display:none}
+.clubBox {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px dashed var(--flag);box-shadow:0 0 0 100vmax #00170b55;pointer-events:none}
+#clubSuggest {overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -241,8 +247,10 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
         <div><span>Offline</span><b id="vOff">–</b></div>
         <div><span>Strike</span><b id="vStrike">–</b></div>
       </div>
-      <div id="shotFeedback"><p class="status" id="shotSource"></p><button id="reviewButton" aria-expanded="false">↻ Swing replay</button><p class="muted" id="reviewHelp" hidden>Replay appears after a tracked swing. On a paired phone, enable camera replay sharing before connecting. Demo shots have no camera footage.</p><div id="impactReplay" hidden></div></div>
-      <p class="status" id="clubSuggest" hidden></p>
+      <div id="shotFeedback"><div class="row"><button id="rangeScan" hidden>Scan club</button><button id="clubAdvice" hidden></button></div>
+      <label class="muted" style="font-size:13px" id="autoLabel" hidden><input type="checkbox" id="acceptClub"> Auto-select verified tape or saved views</label>
+      <p class="status" id="clubSuggest" hidden></p><p class="status" id="shotSource"></p><button id="reviewButton" aria-expanded="false">↻ Swing replay</button><p class="muted" id="reviewHelp" hidden>Replay appears after a tracked swing. On a paired phone, enable camera replay sharing before connecting. Demo shots have no camera footage.</p><div id="impactReplay" hidden></div></div>
+
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -254,7 +262,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
     </div>
     <div class="card" id="hostCamCard" hidden>
       <div class="camwrap"><video id="hostVideo" playsinline muted></video><canvas id="hostOverlay"></canvas></div>
-      <div class="row"><button id="hostBase">Reset mat</button><span class="status" id="hostCamStatus">Tap the ball spot on the video. To change clubs, hold the club's sole up to this camera.</span></div>
+      <div class="row"><button id="hostBase">Reset mat</button><span class="status" id="hostCamStatus">Tap the ball spot on the video. Use Scan club to read a marking.</span></div>
     </div>
     <details class="card">
       <summary>Calibration</summary>
@@ -298,13 +306,14 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="sim.js"></script>
+<script src="sim.js?v=bag1"></script>
 <script src="strikedet.js?v=shadow2"></script>
 <script src="overhead.js?v=track3"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges2"></script>
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
+<script src="club-scan.js?v=1"></script>
 <script src="courses.js?v=score2"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
@@ -403,6 +412,11 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   const stripCtx = strip.getContext('2d', {willReadFrequently:true});
   const markScale = 260;
   let plane = null, taps = null, waiting = false, lastTime = -1, frameCount = 0, startTime = 0, fps = 0;
+  const scanner=!file&&onClub?ClubScan.mount(panel,video,overlay,onClub,(watching=false)=>!!plane&&!waiting&&(watching||state==='idle')&&!closed,msg=>{
+    if(publish)sendReplay?.({type:'scanStatus',message:msg});
+    else showScanStatus(msg);
+  }):null;
+  let resumeAfter=0;
   let geometry = '', cleanSince = null;
   // Compare the original strike pixels with both the clean and marked pad.
   // Wait for sustained clearing so a passing hand cannot trigger a second shot.
@@ -420,6 +434,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     return cleanSince!==null && now-cleanSince>=500 && now-time>=2500;
   }
   function reset(){
+    if(scanner?.active)scanner.stop("Scan canceled.");
     wide.clear();history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null;
     statusEl.textContent=taps ? prompts[taps.length] : plane ? 'Ready. Select your club on the range screen and swing.' : 'Tap the ball spot on the video.';
   }
@@ -445,6 +460,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if(file && video.videoWidth) draw();
   };
   standard.onclick = () => {
+    if(scanner?.active)scanner.stop('Scan canceled.');
     if(onClub) getOcr().catch(()=>{});
     found=null;auto.hidden=true;plane=null; taps=null; ball={x:W/2,y:H/2}; reset(); standard.hidden=true;
   };
@@ -494,7 +510,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if(!file && !waiting && plane) reset();
   }
   function close(){
-    closed=true; wide.clear();stopFrames?.(); wake?.release();
+    closed=true;scanner?.stop("");wide.clear();stopFrames?.(); wake?.release();
     if(fileURL){video.pause(); URL.revokeObjectURL(fileURL); fileURL=null;}
     stream?.getTracks?.().forEach(track=>track.stop());
     document.removeEventListener('visibilitychange',visibility);
@@ -557,6 +573,19 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       if(now-lastReport>=(file?250:500)){
         guide.textContent=setupCheck(video,plane,fps)+(plane?.angled?(uncertain?' · Manual corners only. Check the outline or retap in better light.':' · Aligned to mat edges'):'');
         if(!publish)lastReport=now;
+      }
+      if(scanner && plane && !waiting){
+        const scanning=scanner.active;
+        scanner.frame(now);
+        if(scanning){
+          resumeAfter=now+1500;
+          statusEl.textContent='Club scan · Swing detection paused';
+          return;
+        }
+        if(resumeAfter){
+          if(now<resumeAfter){statusEl.textContent='Scan finished · Lower the club and clear the mat.';return;}
+          resumeAfter=0;reset();
+        }
       }
       // Measure speed on every delivered frame. Persistent mat changes and
       // the on-screen guide only need about 30 updates per second.
@@ -699,7 +728,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (lastMark) { ctx.fillStyle = '#ff4b3a'; ctx.beginPath(); ctx.arc(lastMark.cx * sx, lastMark.cy * sy, 5, 0, 7); ctx.fill(); }
   }
 
-  return { reset, close };
+  return { reset, close,scan:scanner?.scan };
 }
 
 // ---------- swing sensor: forearm rotation speed ----------
@@ -720,6 +749,7 @@ function startSensor(onSwing) {
 }
 
 // ---------- range screen ----------
+let hostScan;
 let shot = null, anim = 0, pending = null;
 const devices = new Map();
 
@@ -734,8 +764,14 @@ function startHost() {
     $('hostCamCard').hidden = false;
     const cam = matCam($('hostVideo'), $('hostOverlay'), $('hostCamStatus'), () => knob('kTarget'), () => knob('kRoi'), () => knob('kThr'), onReading,
       suggestClub);
+    hostScan=cam.scan;
     $('hostBase').onclick = cam.reset;
   }
+  $('rangeScan').onclick=()=>{
+    if(pending||handoff!==null)return;
+    showScanStatus('Center the upright marking in the camera. Hold still for three reads.');
+    if(hostScan)hostScan();else broadcast({type:'scanClub'});
+  };
   $('demo').onclick = () => {
     const path = (Math.random() - 0.5) * 8;
     onReading({ type: 'cam', t: Date.now(), mark: { path, along: Math.random() * 0.3 - 0.1, lat: (Math.random() - 0.5) * 0.6 } });
@@ -759,9 +795,19 @@ function setClub(club, why) {
   $('shotSource').textContent = `Club: ${club}${why ? ' (' + why + ')' : ''}`;
 }
 // Camera club reads are only suggestions (real soles are hard to read): one tap accepts, the picker always wins.
-function suggestClub(club) {
-  if (!Sim.CLUBS[club] || club === $('club').value) { $('clubSuggest').hidden = true; return; }
-  const p = $('clubSuggest'); p.textContent = `Camera sees ${club}. `; p.hidden = false;
+function showScanStatus(message){
+  const p=$('clubSuggest');
+  p.hidden=!message;p.textContent=String(message||'').slice(0,140);
+}
+function suggestClub(club,method) {
+  if(pending||handoff!==null||!Object.hasOwn(Sim.CLUBS,club))return;
+  const verified=['Tape','Library'].includes(method);
+  if(verified && $('acceptClub').checked){
+    setClub(club,method+' · three matching reads');
+    $('clubSuggest').hidden=true;return;
+  }
+  if(club===$('club').value){$('clubSuggest').hidden=false;$('clubSuggest').textContent=club+' already selected.';return;}
+  const p = $('clubSuggest'); p.textContent = (verified?method:'Camera')+' · '+club+' · 3 matching reads. '; p.hidden = false;
   const b = document.createElement('button'); b.textContent = 'Use it'; b.onclick = () => { setClub(club, 'from camera'); p.hidden = true; };
   p.append(b);
 }
@@ -798,7 +844,8 @@ function openRoom(code) {
       if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); conn.send({ type: 'club', club: $('club').value }); }
       else if(msg.type==='liveStatus') updateFeed(msg);
       else if (msg.type === 'club') setClub(msg.club, 'from phone');
-      else if (msg.type === 'clubSuggest') suggestClub(msg.club);
+      else if (msg.type === 'scanStatus' && devices.get(conn.peer)==='camera')showScanStatus(msg.message);
+      else if (msg.type === 'clubSuggest' && devices.get(conn.peer)==='camera') suggestClub(msg.club,msg.method);
       else if(msg.type==='swingReplay'){
         if(devices.get(conn.peer)==='camera' && replayTarget && msg.id===replayTarget.id){
           replayTarget.attach(msg.frames);replayTarget=null;
@@ -813,6 +860,7 @@ function openRoom(code) {
 }
 
 function listDevices() {
+  $('rangeScan').hidden=$('autoLabel').hidden=!hostScan&&![...devices.values()].includes('camera');
   $('wifiHelp').hidden=$('hostCam').checked || [...devices.values()].includes('camera');
   const ul = $('devices'); ul.textContent = '';
   const li = document.createElement('li'); li.textContent = 'This screen' + ($('hostCam').checked ? ' (camera)' : ''); ul.append(li);
@@ -908,6 +956,9 @@ function discardPending(){
 function setMode(m) {
   if(m!==mode){discardPending();if(handoff!==null)advanceTurn();}
   mode = m;
+  $('clubSuggest').hidden=true;
+  $('clubAdvice').hidden=m!=='course';
+  if(m==='course'&&round)recommendClub();
   $('turnBanner').hidden=m!=='course'||golfers.length===1;
   $('tabRange').setAttribute('aria-selected', m === 'range');
   $('tabCourse').setAttribute('aria-selected', m === 'course');
@@ -973,16 +1024,33 @@ function bindPlayers(){
   };
 }
 const puttable = () => round.lie === 'green' || (round.lie === 'cut' && Courses.dist(round.ball, round.h.pin) < Courses.GREEN_R + 4);
-function autoClub() {
-  if (round.lie === 'green') return;
-  const to = Courses.dist(round.ball, round.h.pin) + Courses.elevationTo(round, round.h.pin);   // plays-like distance
-  $('club').value = CLUB_ORDER.find(c => carryOf(c) <= to - 3) || 'Chip';
-  broadcast({ type: 'club', club: $('club').value });
-  aim = Courses.defaultAim(round, carryOf($('club').value));
+function recommendClub(){
+  const button=$('clubAdvice');
+  button.hidden=mode!=='course'||!round||round.done||round.lie==='green'||handoff!==null;
+  if(button.hidden)return;
+  const target=Courses.dist(round.ball,round.h.pin)+Courses.elevationTo(round,round.h.pin);
+  const options=CLUB_ORDER.map(club=>{
+    const launch=Sim.launch({club,speedMph:Sim.CLUBS[club].speed*knob('kSpeedPct')/100});
+    launch.ballSpeed*=Courses.LIE_SPEED[round.lie]??1;
+    const carry=Sim.fly(launch,undefined,env()).carry;
+    return {club,carry,error:Math.abs(carry-target)};
+  });
+  const best=options.reduce((a,b)=>a.error<=b.error?a:b);
+  button.textContent='Suggested · '+best.club+' · '+Math.round(best.carry)+' yd carry';
+  button.onclick=()=>setClub(best.club,'distance suggestion');
+  return best.club;
+}
+function autoClub(){
+  const club=recommendClub();
+  if(!club)return;
+  $('club').value=club;broadcast({type:'club',club});
+  aim=Courses.defaultAim(round,carryOf(club));
 }
 const scoreName = d => ({ '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' })[d] || (d > 0 ? '+' + d : d);
 
 function updateHole(msg) {
+  $('clubSuggest').hidden=true;
+  recommendClub();
   const h = round.h, last = round.i === Courses.COURSES[round.course].holes.length - 1;
   const d3 = Hole3D.get(round.course, h.num);
   $('holeTitle').textContent = 'Hole ' + h.num + (d3?.name ? ' · ' + d3.name : '');
@@ -1164,9 +1232,12 @@ function bindCourse() {
     const n = Courses.COURSES[round.course].holes.length;
     round.i + 1 < n ? startHole(round.i + 1) : newRound();
   };
-  $('club').addEventListener('change', () => broadcast({ type: 'club', club: $('club').value }));
   $('club').addEventListener('change', () => {
-    if (mode === 'course' && round && !round.done) { aim = Courses.defaultAim(round, carryOf($('club').value)); drawRange(); }
+    $('clubSuggest').hidden=true;
+    broadcast({ type: 'club', club: $('club').value });
+  });
+  $('club').addEventListener('change', () => {
+    if (mode === 'course' && round && !round.done) { aim = Courses.defaultAim(round, carryOf($('club').value));recommendClub();drawRange(); }
   });
   $('range').addEventListener('click', e => {                     // tap the map to aim there
     if (mode !== 'course' || !round || round.done || !view) return;
@@ -1273,7 +1344,7 @@ function bindKnobs() {
   for (const id in fmt) {
     const el = $(id), out = $('o' + id.slice(1));
     try { const s = localStorage.getItem('mr-' + id); if (s !== null) el.value = s; } catch {}
-    const upd = () => { out.textContent = fmt[id](el.value); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (/^k(Wind|Temp|Alt)/.test(id) && mode === 'course' && round) drawRange(); };
+    const upd = () => { out.textContent = fmt[id](el.value); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (/^k(Wind|Temp|Alt|Speed)/.test(id) && mode === 'course' && round) {recommendClub();drawRange();} };
     el.oninput = upd; upd();
   }
 }
@@ -1353,8 +1424,8 @@ $('joinCam').onclick = () => {
       send({type:'liveStatus',...status});
     };
     const cam = matCam(video, $('camOverlay'), $('camStatus'), () => +t.value, () => 35, () => 60,
-      reading => {if(conn.open) send(reading);}, club => send({ type: 'clubSuggest', club }), publish, send);
-    conn.on('data',m=>{if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
+      reading => {if(conn.open) send(reading);}, (club,method) => send({ type: 'clubSuggest', club,method }), publish, send);
+    conn.on('data',m=>{if(m.type==='scanClub')cam.scan?.();if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
     // Keep calibration and camera capture alive across data-channel retries.
     $('endLive').onclick=()=>{cam.close();conn.close();location.reload();};
     $('camBase').onclick = cam.reset;

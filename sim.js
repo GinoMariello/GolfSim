@@ -6,6 +6,7 @@ const Sim = (() => {
     '3 Wood': { speed: 87, smash: 1.43, launch: 11, spin: 3300 },
     '5 Wood': { speed: 85, smash: 1.42, launch: 12, spin: 3800 },
     '4 Hybrid': { speed: 83, smash: 1.4, launch: 13, spin: 4300 },
+    '4 Iron': { speed: 82, smash: 1.39, launch: 13, spin: 4650 },
     '5 Iron': { speed: 80, smash: 1.38, launch: 14, spin: 5000 },
     '6 Iron': { speed: 78, smash: 1.36, launch: 16, spin: 5600 },
     '7 Iron': { speed: 76, smash: 1.33, launch: 18, spin: 6300 },
@@ -20,7 +21,7 @@ const Sim = (() => {
   };
 
   // What's printed on a club's sole → our club. Irons/woods/hybrids show a number, wedges a letter or loft (46–64°),
-  // drivers "D", "1" or a loft like 9 / 10.5. ponytail: one bag layout (no 3/4-iron, one hybrid); nearest club wins.
+  // drivers "D", "1" or a loft like 9 / 10.5. ponytail: one bag layout (no 3-iron, one hybrid); nearest club wins.
   function clubFromText(raw) {
     const t = String(raw).toUpperCase().replace(/[^0-9A-Z.]/g, ' ').trim();
     if (!t) return null;
@@ -42,7 +43,7 @@ const Sim = (() => {
       if (n >= 58 && n <= 64) return 'LW';
       if (n === 1) return 'Driver';
       if (n === 3) return '3 Wood';
-      if (n === 4) return '4 Hybrid';
+      if (n === 4) return '4 Iron';
       if (n >= 5 && n <= 9) return n + ' Iron';
     }
     return null;
