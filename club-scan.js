@@ -44,16 +44,28 @@ const ClubScan=(()=>{
     const tags=refs.filter(([,item])=>desc.tape&&item.tape===desc.tape);
     if(tags.length===1)return {club:tags[0][0],method:'Tape'};
     if(!desc.signature)return null;
+    if(!refs.length)return null;
+    const views=[desc.signature];
+    // Sample small changes in wrist angle and distance once per frame.
+    for(const [angle,scale] of [[-.18,1],[.18,1],[0,.88],[0,1.12]]){
+      const a=Math.cos(angle)*scale,b=Math.sin(angle)*scale;
+      views.push(desc.signature.map((_,i)=>{
+        const x=i%32-15.5,y=(i>>5)-11.5;
+        const u=Math.min(31,Math.max(0,Math.round(15.5+a*x-b*y)));
+        const v=Math.min(23,Math.max(0,Math.round(11.5+b*x+a*y)));
+        return desc.signature[v*32+u];
+      }));
+    }
     const ranks=[];
     for(const [club,item] of refs){
       let best=-1;
       for(const ref of item.samples||[]){
         if(ref.length!==desc.signature.length)continue;
         // Correlate contrast-normalized patches with a small alignment tolerance.
-        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+        for(const view of views)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
           let ab=0,aa=0,bb=0;
           for(let y=2;y<22;y++)for(let x=2;x<30;x++){
-            const a=ref[y*32+x],b=desc.signature[(y+dy)*32+x+dx];
+            const a=ref[y*32+x],b=view[(y+dy)*32+x+dx];
             ab+=a*b;aa+=a*a;bb+=b*b;
           }
           best=Math.max(best,ab/Math.sqrt(aa*bb||1));
@@ -70,12 +82,25 @@ const ClubScan=(()=>{
   // Only read a short, isolated marking. Model names and logos are not clubs.
   // Extract central, similarly sized glyphs against the local metal tone.
   // Normalize narrow engravings before comparing them with printed fonts.
-  function ink(c,ratio){
+  function ink(c,ratio,local=false){
     const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data;
     const gray=new Uint8Array(w*h),hist=new Uint32Array(256);
     for(let i=0;i<gray.length;i++){
       gray[i]=(d[4*i]+2*d[4*i+1]+d[4*i+2])/4;
       hist[gray[i]]++;
+    }
+    if(local){
+      // Suppress gradual reflections by comparing with the surrounding metal.
+      const blurred=document.createElement('canvas');blurred.width=w;blurred.height=h;
+      const g=blurred.getContext('2d');
+      g.drawImage(c,0,0,12,8);g.drawImage(blurred,0,0,12,8,0,0,w,h);
+      const pixels=g.getImageData(0,0,w,h).data;
+      hist.fill(0);
+      for(let i=0;i<gray.length;i++){
+        const bg=(pixels[4*i]+2*pixels[4*i+1]+pixels[4*i+2])/4;
+        gray[i]=Math.min(255,Math.max(0,180+gray[i]-bg));
+        hist[gray[i]]++;
+      }
     }
     function quantile(f){let n=f*gray.length;for(let j=0;j<256;j++)if((n-=hist[j])<=0)return j;}
     const dark=quantile(.04),mid=quantile(.55);
@@ -136,13 +161,56 @@ const ClubScan=(()=>{
       }
     return list;
   }
+  // Same channel-major layout as the offline trainer. Each convolution
+  // writes directly into a zero-initialized ReLU / max-pool output.
+  function classify(input,holes){
+    const {params,chars}=clubGlyphs;
+    let w=24,h=32,channels=1;
+    for(const [layer,count] of [8,16,24].entries()){
+      const weights=params[layer*2],bias=params[layer*2+1];
+      const next=new Float32Array(count*w*h/4);
+      for(let o=0;o<count;o++)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        let sum=bias[o];
+        for(let i=0;i<channels;i++)for(let row=0;row<3;row++){
+          const yy=y+row-1;
+          if(yy<0||yy>=h)continue;
+          const k=((o*channels+i)*3+row)*3,j=(i*h+yy)*w+x;
+          if(x)sum+=input[j-1]*weights[k];
+          sum+=input[j]*weights[k+1];
+          if(x+1<w)sum+=input[j+1]*weights[k+2];
+        }
+        const idx=(o*h/2+(y>>1))*w/2+(x>>1);
+        if(sum>next[idx])next[idx]=sum;
+      }
+      input=next;channels=count;w/=2;h/=2;
+    }
+    const scores=params[7].map((bias,i)=>{
+      for(let k=0;k<input.length;k++)bias+=input[k]*params[6][i*input.length+k];
+      return bias;
+    });
+    // Reject confident predictions with incompatible enclosed spaces.
+    const peak=Math.max(...scores);
+    const confidence=1/scores.reduce((s,n)=>s+Math.exp(n-peak),0);
+    const ch=chars[scores.indexOf(peak)];
+    if(!ch||confidence<.9)return null;
+    if(holes===2&&ch!=='8'||holes>2)return null;
+    if(holes!==1&&'069PD'.includes(ch))return null;
+    if(holes&&'12357SLWI'.includes(ch))return null;
+    return ch;
+  }
   function shapeRead(clean){
-    fonts??=templates();
+
     let text='';
     for(let i=0;i<clean.characters;i++){
       const c=document.createElement('canvas');c.width=80;c.height=130;
       c.getContext('2d').drawImage(clean,22+i*88,20,80,130,0,0,80,130);
       const sample=glyph(c);if(!sample)return null;
+      if(typeof clubGlyphs!=='undefined'){
+        const ch=classify(sample.v,sample.holes);
+        if(ch){text+=ch;continue;}
+        if(sample.holes!==1&&sample.holes!==2)return null;
+      }
+      fonts??=templates();
       const scores={};
       for(const ref of fonts){
         if(ref.holes!==sample.holes)continue;
@@ -159,15 +227,23 @@ const ClubScan=(()=>{
   async function read(c){
     // Require the same segmentation and label at multiple contrast levels.
     // A single OCR guess on chrome can be very confident and still be wrong.
+    for(const local of [false,true]){
+      const hit=readContrast(c,local);
+      if(hit!==undefined)return hit;
+    }
+    return null;
+  }
+  function readContrast(c,local){
     const votes=new Map();
     for(const ratio of [.24,.34,.44,.54]){
-      const clean=ink(c,ratio);
+      const clean=ink(c,ratio,local);
       if(!clean)continue;
       const text=shapeRead(clean);
       if(!/^([1-9]|[1-9][0-9]|[1-9][WHI]|[PGASL]W?|D|DR)$/.test(text))continue;
       const club=Sim.clubFromText(text);
       if(club)votes.set(club,(votes.get(club)||0)+1);
     }
+    if(!votes.size)return undefined;
     if(votes.size!==1)return null;
     const [club,n]=votes.entries().next().value;
     return n>=2?{club,method:'Stamp'}:null;
@@ -185,8 +261,8 @@ const ClubScan=(()=>{
     let bag={};
     try{bag=JSON.parse(localStorage.getItem(key))||{};}catch{}
     const ui=document.createElement('div');ui.className='bag';
-    ui.innerHTML=`<div class="row"><button data-x="scan">Scan club</button><label><input type="checkbox" data-x="watch"> Watch for tape</label></div>
-      <p class="muted">Hold the upright number or tape inside the center box. Keep still for three reads. Clear the camera before swinging.</p>
+    ui.innerHTML=`<div class="row"><button data-x="scan">Scan club</button><label><input type="checkbox" data-x="watch"> Watch saved views &amp; tape</label></div>
+      <p class="muted">For Scan club, fill the box with the upright number on the sole. Watch mode recognizes saved views or optional tape. Keep still for three reads. Clear the camera before swinging.</p>
       <details><summary>My clubs · saved on this device</summary>
         <p>Frame a distinctive marking the same way each time. Save up to three views per club. Only image features are stored in this browser.</p>
         <div class="row"><select aria-label="Club to save" data-x="club"></select><button data-x="save">Save view</button></div>
@@ -199,7 +275,7 @@ const ClubScan=(()=>{
     const box=document.createElement('div');box.className='clubBox';box.hidden=true;overlay.parentElement.append(box);
     for(const name of clubs)club.add(new Option(name,name));
     tape.add(new Option('No tape',''));for(const name in colors)tape.add(new Option(name,name));
-    let scanning=false,generation=0,busy=false,when=-Infinity,tries=0,vote=consensus(),lastTape='',empty=0;
+    let scanning=false,generation=0,busy=false,when=-Infinity,tries=0,vote=consensus(),lastSeen='',empty=0;
     function refresh(){
       el('list').textContent=Object.entries(bag).map(([c,v])=>c+' · '+(v.samples?.length||0)+' views'+(v.tape?' · '+v.tape:'')).join(' / ')||'No clubs saved yet.';
       tape.value=bag[club.value]?.tape||'';
@@ -257,14 +333,14 @@ const ClubScan=(()=>{
         const c=capture(video),desc=describe(c);
         let hit=match(desc,bag);
         if(!scanning){
-          if(hit?.method!=='Tape')hit=null;
-          if(!hit){if(++empty>=3)lastTape='';}else empty=0;
-          if(hit?.club===lastTape)hit=null;
+
+          if(!hit){if(++empty>=3)lastSeen='';}else empty=0;
+          if(hit?.club===lastSeen)hit=null;
         }else if(!hit&&desc.signature)hit=await read(c);
         if(token!==generation)return;
         const confirmed=vote(hit);
         if(confirmed){
-          lastTape=confirmed.club;
+          lastSeen=confirmed.club;
           stop(confirmed.club+' · '+confirmed.method+' · Three matching reads. Lower the club.');
           emit(confirmed.club,confirmed.method);
         }else if(scanning){
