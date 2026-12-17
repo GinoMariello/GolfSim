@@ -234,6 +234,54 @@ const ClubScan=(()=>{
     }
     return text;
   }
+  // Search for one complete, isolated marking. Rotate the original silhouette
+  // before normalizing its aspect ratio so slanted thin strokes stay intact.
+  function locateStamp(prepared){
+    if(typeof clubGlyphs==='undefined')return null;
+    const {gray,quantile,w,h}=prepared;
+    const low=quantile(.012),mid=quantile(.55);
+    if(mid-low<20)return null;
+    const votes=new Map();
+    for(const ratio of [.32,.52,.72]){
+      const mask=gray.map(v=>+(v<low+ratio*(mid-low)));
+      const parts=blobs(mask,w,h).filter(b=>{
+        const width=b.x1-b.x0+1,height=b.y1-b.y0+1;
+        return height>h*.19&&width>h*.045&&b.area>width*height*.08&&
+          b.area>h*w*.006&&b.area<width*height*.85&&width<height*2;
+      });
+      const isolated=parts.filter(b=>b.x0>1&&b.y0>1&&b.x1<w-2&&b.y1<h-2);
+      if(isolated.length!==1)continue;
+      const b=isolated[0],cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
+      const size=Math.hypot(b.x1-b.x0,b.y1-b.y0);
+      if(size<h*.28||size>h*1.15)continue;
+      // Reject a fragment beside another character, even near the frame edge.
+      if(parts.some(p=>p!==b&&p.x0<b.x1+size*.28&&p.x1>b.x0-size*.28&&
+        p.y0<b.y1&&p.y1>b.y0))continue;
+      const src=document.createElement('canvas');src.width=w;src.height=h;
+      const s=src.getContext('2d'),data=s.createImageData(w,h);
+      for(const j of b.pix)data.data[4*j+3]=255;
+      s.putImageData(data,0,0);
+      const tile=document.createElement('canvas');tile.width=tile.height=128;
+      const g=tile.getContext('2d',{willReadFrequently:true});
+      const angles=new Map();
+      for(const angle of [-40,-20,0,20,40]){
+        g.resetTransform();g.fillStyle='white';g.fillRect(0,0,128,128);
+        g.translate(64,64);g.rotate(angle*Math.PI/180);g.scale(120/size,120/size);
+        g.drawImage(src,-cx-.5,-cy-.5);
+        const sample=glyph(tile);
+        if(!sample)continue;
+        const ch=classify(sample.v,sample.holes);
+        if(ch&&/^[3-9PGASLD]$/.test(ch))angles.set(ch,(angles.get(ch)||0)+1);
+      }
+      const [first,second]=[...angles].sort((a,b)=>b[1]-a[1]);
+      if(!first||first[1]<2||first[1]<=(second?.[1]||0))continue;
+      votes.set(first[0],(votes.get(first[0])||0)+1);
+    }
+    if(votes.size!==1)return null;
+    const [ch,count]=votes.entries().next().value;
+    const club=Sim.clubFromText(ch);
+    return count>=2&&club?{club,method:'Stamp'}:null;
+  }
   async function read(c){
     // Require the same segmentation and label at multiple contrast levels.
     // A single OCR guess on chrome can be very confident and still be wrong.
@@ -263,7 +311,10 @@ const ClubScan=(()=>{
     if(votes.size===1&&result(2))return result(2);
     collect(c,false,true);
     collect(c,true,true);
-    if(votes.size)return result(3);
+    if(result(3))return result(3);
+    const found=locateStamp(cache.get(0))||locateStamp(cache.get(1));
+    if(found&&(!votes.size||votes.has(found.club)))return found;
+    if(votes.size)return null;
     // White paint on a dark finish. Do not override conflicting dark marks.
     const inv=document.createElement('canvas');inv.width=c.width;inv.height=c.height;
     const g=inv.getContext('2d');
@@ -271,7 +322,7 @@ const ClubScan=(()=>{
     g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
     collect(inv,false,true);
     collect(inv,true,true);
-    return result(3);
+    return result(3)||(!votes.size?locateStamp(cache.get(2)):null);
   }
   function consensus(){
     let last='',n=0;
@@ -287,7 +338,7 @@ const ClubScan=(()=>{
     try{bag=JSON.parse(localStorage.getItem(key))||{};}catch{}
     const ui=document.createElement('div');ui.className='bag';
     ui.innerHTML=`<div class="row"><button data-x="scan">Scan club</button><label><input type="checkbox" data-x="watch"> Watch saved views &amp; tape</label></div>
-      <p class="muted">No saved club needed. Hold the sole close with just its number upright in the middle of the box. Tilt to avoid glare. Watch mode recognizes saved views or optional tape. Keep still for three reads. Clear the camera before swinging.</p>
+      <p class="muted">No saved club needed. Show the whole number anywhere inside the box. Slight tilts are fine. Keep it roughly upright, especially 6 and 9. Tilt to avoid glare. Watch mode recognizes saved views or optional tape. Keep still for three reads. Clear the camera before swinging.</p>
       <details><summary>My clubs · saved on this device</summary>
         <p>Frame a distinctive marking the same way each time. Save up to three views per club. Only image features are stored in this browser.</p>
         <div class="row"><select aria-label="Club to save" data-x="club"></select><button data-x="save">Save view</button></div>
