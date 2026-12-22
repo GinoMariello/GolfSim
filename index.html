@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Mat Range</title>
+<meta name="apple-mobile-web-app-title" content="GolfSim">
+<meta name="theme-color" content="#0d1a14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>GolfSim</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -49,6 +54,12 @@ select, input[type=text] { background: var(--turf-2); border: 1px solid var(--li
 .role { background: var(--turf); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; align-content: start; }
 .role p { margin: 0; color: var(--muted); font-size: 14px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.start { display: grid; gap: 2px; padding: 18px 16px; text-align: left; }
+.start b { font: 700 24px var(--display); letter-spacing: .02em; }
+.start span { font-size: 14px; font-weight: 400; }
+.role label.row { flex-wrap: nowrap; }
+#moreOptions .roles { margin-top: 12px; }
 
 /* host */
 #host { display: grid; grid-template-rows:minmax(0,1fr); grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; height: 100%; }
@@ -155,37 +166,45 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <!-- ROLE PICKER -->
 <section id="setup">
   <div>
-    <h1>Mat Range</h1>
-    <p class="muted">Aim a phone at your 16 × 12 inch velvet mat from a tripod or directly overhead. Use it alone or pair it with a separate range screen. No wearable required.</p>
+    <h1>GolfSim</h1>
+    <p class="muted">Real swings, simulated golf. Point your phone's camera at the hitting mat and play.</p>
   </div>
-  <div class="roles">
-    <div class="role">
-      <h2>Range screen</h2>
-      <p>On Mac or Windows, start with a phone camera for a range code. For single-device play, choose Start range.</p>
-      <label class="row"><input type="checkbox" id="hostCam" checked> Use this device's camera on the mat</label>
-      <button class="primary" id="wifiHost">Start with phone camera</button>
-      <button id="startHost">Start range</button>
-    </div>
-    <div class="role">
-      <h2>Live phone camera</h2>
-      <p>Enter the computer’s range code. Keep this tab visible. Each swing is analyzed automatically on this phone.</p>
-      <input type="text" id="codeCam" placeholder="Range code" maxlength="4" autocapitalize="characters" autocomplete="off">
+  <button class="primary start" id="startSolo"><b>Play on this phone</b><span>One device does everything</span></button>
+  <button class="start" id="startScreen"><b>Use a computer screen</b><span>The phone watches the mat, the computer shows the course</span></button>
+  <div class="role" id="joinCard" hidden>
+    <h2>Connect this phone</h2>
+    <p>On the computer, open this same page and choose <b>Use a computer screen</b>. Then type the four letters it shows.</p>
+    <input type="text" id="codeCam" aria-label="Range code from the computer" placeholder="Range code" maxlength="4" autocapitalize="characters" autocomplete="off">
+    <button class="primary" id="joinCam">Connect live camera</button>
+    <details>
+      <summary>Replay sharing</summary>
       <label class="row"><input type="checkbox" id="sharePreview"> Share live preview and impact replays with the range</label>
       <label class="row"><input type="checkbox" id="shareSwing"> Share full camera swing replays with the range</label>
-      <button id="joinCam">Connect live camera</button>
-    </div>
-    <div class="role">
-      <h2>Optional swing sensor</h2>
-      <p>iPhone in an armband on your lead forearm. Measures how fast the arm turns, which sets club speed.</p>
-      <input type="text" id="codeSensor" placeholder="Range code" maxlength="4" autocapitalize="characters" autocomplete="off">
-      <button id="joinSensor">Join as sensor</button>
-    </div>
+    </details>
   </div>
-  <details class="card">
-    <summary>Analyze a saved 240 fps video instead</summary>
-    <p>Optional. Choose an original, real-time mat video with a clean mat at the start. Use Start range with the camera box checked, or connect as the phone camera. The video stays on this device.</p>
-    <input type="file" id="movie" accept="video/*" aria-label="Original high-speed video">
-    <button id="clearMovie">Use live camera</button>
+  <details class="card" id="moreOptions">
+    <summary>More options</summary>
+    <div class="roles">
+      <div class="role">
+        <h2>Range screen</h2>
+        <label class="row"><input type="checkbox" id="hostCam" checked> Use this device's camera on the mat</label>
+        <button id="startHost">Start range</button>
+        <button id="wifiHost">Start with phone camera</button>
+        <button id="showJoin">Use this device as the camera</button>
+      </div>
+      <div class="role">
+        <h2>Swing sensor</h2>
+        <p>Optional. iPhone in an armband on your lead forearm. Measures how fast the arm turns, which sets club speed.</p>
+        <input type="text" id="codeSensor" aria-label="Range code for the swing sensor" placeholder="Range code" maxlength="4" autocapitalize="characters" autocomplete="off">
+        <button id="joinSensor">Join as sensor</button>
+      </div>
+      <div class="role">
+        <h2>Saved 240 fps video</h2>
+        <p>Choose an original, real-time mat video with a clean mat at the start, then use Start range with the camera box checked, or connect as the phone camera. The video stays on this device.</p>
+        <input type="file" id="movie" accept="video/*" aria-label="Original high-speed video">
+        <button id="clearMovie">Use live camera</button>
+      </div>
+    </div>
   </details>
   <p class="status" id="setupStatus"></p>
 </section>
@@ -256,7 +275,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
       <div class="row" style="justify-content:space-between">
         <span class="muted">Range code</span><span class="code" id="code">····</span>
       </div>
-      <p id="wifiHelp" class="muted" hidden>Open this same HTTPS page on your phone. Enter the code under Live phone camera, then tap Connect live camera.</p>
+      <p id="wifiHelp" class="muted" hidden>Open this same page on your phone, tap Use a computer screen, and type this code.</p>
       <div id="liveFeeds"></div>
       <ul class="devices" id="devices"><li>This screen</li></ul>
     </div>
@@ -267,6 +286,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
     <details class="card">
       <summary>Calibration</summary>
       <label class="knob">Your speed vs average <output id="oSpeedPct">100%</output><input type="range" id="kSpeedPct" min="60" max="140" value="100"></label>
+      <label class="knob">Golfer <output id="oHand" hidden></output><select id="kHand"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
       <label class="knob">Wind speed <output id="oWindMph">0 mph</output><input type="range" id="kWindMph" min="0" max="40" value="0"></label>
       <label class="knob">Wind blows toward <output id="oWindDir">0° tail</output><input type="range" id="kWindDir" min="-180" max="180" step="15" value="0"></label>
       <label class="knob">Temperature <output id="oTempF">70°F</output><input type="range" id="kTempF" min="30" max="110" value="70"></label>
@@ -275,7 +295,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
       <label class="knob">Face follows path <output id="oFaceRatio">0.6</output><input type="range" id="kFaceRatio" min="0" max="1" step="0.05" value="0.6"></label>
       <label class="knob">Target direction on video <output id="oTarget">0°</output><input type="range" id="kTarget" min="-180" max="180" value="0"></label>
       <label class="knob">Mat area size <output id="oRoi">35</output><input type="range" id="kRoi" min="15" max="70" value="35"></label>
-      <label class="knob">Color-change sensitivity <output id="oThr">60</output><input type="range" id="kThr" min="20" max="150" value="60"></label>
+      <label class="knob">Color change needed (lower = more sensitive) <output id="oThr">60</output><input type="range" id="kThr" min="20" max="150" value="60"></label>
     </details>
   </div>
 </section>
@@ -307,7 +327,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js?v=bag1"></script>
-<script src="strikedet.js?v=shadow2"></script>
+<script src="strikedet.js?v=thr1"></script>
 <script src="overhead.js?v=track3"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges2"></script>
@@ -352,7 +372,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   const W = 160, H = 120;
   const work = document.createElement('canvas'); work.width = W; work.height = H;
   const wctx = work.getContext('2d', { willReadFrequently: true });
-  let det = null, detRoi = 0, detBall = { x: -1, y: -1 }, base = null, prev = null, ball = { x: W / 2, y: H / 2 }, state = 'idle', tImpact = 0, quietSince = 0, lastMark = null;
+  let det = null, detRoi = 0, detThr = 0, detBall = { x: -1, y: -1 }, base = null, prev = null, ball = { x: W / 2, y: H / 2 }, state = 'idle', tImpact = 0, quietSince = 0, lastMark = null;
   let ocrBusy = false, lastOcr = 0, ocrN = 0, seen = null, seenN = 0, accepted = null, lastCalm = 0, calmHits = 0, calmSnap = null;
 
 
@@ -622,7 +642,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (!base) { base = px.slice(); return; }
     // Strike detection lives in strikedet.js: a lasting, mark-shaped change next to the ball spot after a burst of motion.
     // Practice swings (motion, no mark) are reported and ignored; shadows and exposure changes don't count.
-    if (!det || detRoi !== roi || detBall.x !== ball.x || detBall.y !== ball.y) { det = StrikeDet({ W, H, ball, roi }); det.setBase(base); detRoi = roi; detBall = { x: ball.x, y: ball.y }; }
+    if (!det || detRoi !== roi || detThr !== thr || detBall.x !== ball.x || detBall.y !== ball.y) { det = StrikeDet({ W, H, ball, roi, thr }); det.setBase(base); detRoi = roi; detThr = thr; detBall = { x: ball.x, y: ball.y }; }
     const ev = det.push(px, now);
     if (ev) {
       if (ev.type === 'swing') { state = 'swing'; tImpact = Date.now(); statusEl.textContent = 'Swing…'; }
@@ -841,7 +861,7 @@ function openRoom(code) {
     }
     conn.on('data', msg => {
       if(msg.type==='ping'){conn.send({type:'pong'});return;}
-      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); conn.send({ type: 'club', club: $('club').value }); }
+      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); conn.send({ type: 'club', club: $('club').value }); conn.send({ type: 'thr', value: knob('kThr') }); }
       else if(msg.type==='liveStatus') updateFeed(msg);
       else if (msg.type === 'club') setClub(msg.club, 'from phone');
       else if (msg.type === 'scanStatus' && devices.get(conn.peer)==='camera')showScanStatus(msg.message);
@@ -887,13 +907,18 @@ function onReading(r) {
     }
     if(r.overhead)$('shotSource').textContent=(r.confidence||'Checking')+' confidence · Checking swing…';
   }
-  if(r.overhead && r.confidence==='Low'){
+  const sensor=[...devices.values()].includes('sensor')||!!pending?.swings.length;
+  // A mark without a camera speed can still count if the swing sensor supplies one.
+  if(r.overhead && r.confidence==='Low' && (r.conflict||r.recording||!sensor)){
+    if(pending && !pending.cams.length){clearTimeout(pending.timer);pending=null;}
     $('shotSource').textContent=r.conflict?'Low confidence · Club and mark disagree. Check shadows. No shot counted.':'Low confidence · Check timing and club visibility. No shot counted.';
     for(const el of $('board').querySelectorAll('b'))el.textContent='–';
     return attach;
   }
   if (!pending) { pending = { cams: [], swings: [] }; pending.timer=setTimeout(finishShot, cameraCount() ? 2500 : 1200); }
   (r.type === 'cam' ? pending.cams : pending.swings).push(r);
+  // Everyone has reported: don't sit out the timer. Standard cameras can report one strike twice, so they still wait.
+  if(pending.cams.length && pending.cams.length>=cameraCount() && pending.cams.every(c=>c.overhead) && (!sensor||pending.swings.length)) finishShot();
   return attach;
 }
 
@@ -1281,7 +1306,8 @@ function showNumbers() {
   $('vLaunch').textContent = f(s.launch, 1) + '°'; $('vSpin').textContent = Math.round(s.spin / 100) * 100;
   $('vPath').textContent = lr(s.path) + '°'; $('vFace').textContent = lr(s.face) + '°';
   $('vOff').textContent = lr(s.offline) + ' yd';
-  $('vStrike').textContent = !s.marked ? '–' : s.along < -0.25 ? 'Fat' : Math.abs(s.lat) > 0.5 ? (s.lat > 0 ? 'Toe' : 'Heel') : 'Center';
+  // The mark is where the head passed. Beyond the ball (away from the golfer) means the ball met the heel.
+  $('vStrike').textContent = !s.marked ? '–' : s.along < -0.25 ? 'Fat' : Math.abs(s.lat) > 0.5 ? ((s.lat > 0) === ($('kHand').value === 'left') ? 'Toe' : 'Heel') : 'Center';
 }
 
 function animate(ms) {
@@ -1340,11 +1366,11 @@ function drawRange(prog = 1) {
 }
 
 function bindKnobs() {
-  const fmt = { kSpeedPct: v => v + '%', kSensorK: v => (+v).toFixed(1), kFaceRatio: v => (+v).toFixed(2), kTarget: v => v + '°', kRoi: v => v, kThr: v => v, kTempF: v => v + '°F', kAltFt: v => v + ' ft', kWindMph: v => v + ' mph', kWindDir: v => v + '°' + (+v === 0 ? ' tail' : Math.abs(v) === 180 ? ' head' : v > 0 ? ' right' : ' left') };
+  const fmt = { kHand: v => v, kSpeedPct: v => v + '%', kSensorK: v => (+v).toFixed(1), kFaceRatio: v => (+v).toFixed(2), kTarget: v => v + '°', kRoi: v => v, kThr: v => v, kTempF: v => v + '°F', kAltFt: v => v + ' ft', kWindMph: v => v + ' mph', kWindDir: v => v + '°' + (+v === 0 ? ' tail' : Math.abs(v) === 180 ? ' head' : v > 0 ? ' right' : ' left') };
   for (const id in fmt) {
     const el = $(id), out = $('o' + id.slice(1));
     try { const s = localStorage.getItem('mr-' + id); if (s !== null) el.value = s; } catch {}
-    const upd = () => { out.textContent = fmt[id](el.value); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (/^k(Wind|Temp|Alt|Speed)/.test(id) && mode === 'course' && round) {recommendClub();drawRange();} };
+    const upd = () => { out.textContent = fmt[id](el.value); if (id === 'kThr') broadcast({ type: 'thr', value: knob(id) }); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (/^k(Wind|Temp|Alt|Speed)/.test(id) && mode === 'course' && round) {recommendClub();drawRange();} };
     el.oninput = upd; upd();
   }
 }
@@ -1407,8 +1433,14 @@ $('clearMovie').onclick=()=>{$('movie').value='';};
 $('movie').onchange=()=>{if($('movie').files.length) $('hostCam').checked=true;};
 $('wifiHost').onclick = () => { $('hostCam').checked=false; startHost(); };
 $('startHost').onclick = startHost;
+$('startSolo').onclick = () => { $('hostCam').checked=true; startHost(); $('hostCamCard').scrollIntoView(); };   // calibration comes first, and it's below the range on a phone
+const showJoin = () => { $('joinCard').hidden=false; $('joinCard').scrollIntoView({block:'nearest'}); $('codeCam').focus(); };
+$('showJoin').onclick = showJoin;
+// The same button does the right half of the pairing on each device: a touch device joins as the camera, a computer shows the code.
+$('startScreen').onclick = () => matchMedia('(pointer: coarse)').matches ? showJoin() : $('wifiHost').click();
 $('endLive').onclick = () => location.reload();
 $('joinCam').onclick = () => {
+  let thr = 60;   // follows the range screen's slider
   const t = $('kTarget2'); t.oninput = () => { $('oTarget2').textContent = t.value + '°'; };
   if (join($('codeCam').value, 'camera', $('camLink'), (send,conn) => {
     const video=$('camVideo'), preview=document.createElement('canvas');
@@ -1423,9 +1455,9 @@ $('joinCam').onclick = () => {
       }
       send({type:'liveStatus',...status});
     };
-    const cam = matCam(video, $('camOverlay'), $('camStatus'), () => +t.value, () => 35, () => 60,
+    const cam = matCam(video, $('camOverlay'), $('camStatus'), () => +t.value, () => 35, () => thr,
       reading => {if(conn.open) send(reading);}, (club,method) => send({ type: 'clubSuggest', club,method }), publish, send);
-    conn.on('data',m=>{if(m.type==='scanClub')cam.scan?.();if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
+    conn.on('data',m=>{if(m.type==='thr'&&m.value>=20&&m.value<=150)thr=+m.value;if(m.type==='scanClub')cam.scan?.();if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
     // Keep calibration and camera capture alive across data-channel retries.
     $('endLive').onclick=()=>{cam.close();conn.close();location.reload();};
     $('camBase').onclick = cam.reset;

@@ -32,6 +32,8 @@ function StrikeDet(opt) {
     adapt: 0.04,          // how fast the clean-mat reference follows quiet changes (per frame)
     slowCore: 0.3,        // slow strikes (chips/putts): share of the ball core that changed from the clean mat
   }, opt);
+  // Calibration slider: 60 keeps the tuned thresholds, lower reacts to fainter marks.
+  o.chromaThr *= (o.thr || 60) / 60; o.lumThr *= (o.thr || 60) / 60;
   let clear = 0, lastSc = null, base = null, prevL = null, state = 'idle', tSwing = 0, quietSince = 0, markSince = 0, bestMask = null, bestN = 0, calm = 0;
   let lastMotion = 0, lastFrameTime = -Infinity;
   const sampleIdx = [];
