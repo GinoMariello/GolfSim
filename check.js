@@ -37,25 +37,56 @@ const st = C.start('Pine Hollow', 5), duff = fly(launch({ club: 'SW', speedMph: 
 C.applyShot(st, duff, 0);
 assert.strictEqual(st.strokes, 2, 'water penalty');
 assert.notStrictEqual(st.lie, 'water', 'dropped out of the water');
-// straight average golfer plays every hole to completion
-const carryOf = c => fly(launch({ club: c, speedMph: CLUBS[c].speed })).carry;
-for (const name of Object.keys(C.COURSES)) {
-  let total = 0;
-  C.COURSES[name].holes.forEach((_, i) => {
-    const s = C.start(name, i);
-    while (!s.done && s.lie !== 'green') {
-      const to = C.dist(s.ball, s.h.pin);
-      const club = Object.keys(CLUBS).find(c => carryOf(c) <= to - 3) || 'Chip';
-      const f = fly(launch({ club, speedMph: CLUBS[club].speed * C.LIE_SPEED[s.lie] }));
-      C.applyShot(s, f, C.defaultAim(s, f.carry));
+// One exceptional round is legal. Check each stroke independently, then
+// apply the existing plausibility bounds to a sample of complete rounds.
+const carries = Object.fromEntries(Object.keys(CLUBS).map(c=>[c,fly(launch({club:c,speedMph:CLUBS[c].speed})).carry]));
+function checkRounds(terrain) {
+  for (const [name,course] of Object.entries(C.COURSES)) {
+    const totals=[];
+    for(let trial=1;trial<=20;trial++){
+      let state=trial;
+      const random=()=> (state=state*16807%2147483647)/2147483647;
+      let total=0;
+      course.holes.forEach((_,i)=>{
+        const h=C.hole(name,i);
+        const ground=terrain ? Hole3D.ground(C,h,Hole3D.get(name,i+1)) : undefined;
+        const s=C.start(name,i,ground);
+        let expected=0;
+        while(!s.done){
+          const count=s.shots.length;
+          assert(count<h.par+5,'hole failed to terminate');
+          if(s.lie==='green') C.putt(s,undefined,undefined,random);
+          else {
+            const to=C.dist(s.ball,h.pin)+C.elevationTo(s,h.pin);
+            const club=Object.keys(CLUBS).find(c=>carries[c]<=to-3)||'Chip';
+            const launchData=launch({club,speedMph:CLUBS[club].speed*C.LIE_SPEED[s.lie]});
+            const aim=C.defaultAim(s,terrain?carries[club]:fly(launchData).carry);
+            C.applyShot(s,fly(launchData,C.shotGround(s,aim)),aim);
+          }
+          assert.equal(s.shots.length,count+1);
+          const shot=s.shots.at(-1);
+          const landing=C.lieAt(h,shot.pts.at(-1));
+          const penalty=Number(landing==='water'||landing==='ob');
+          expected+=1+penalty;
+          assert.equal(shot.penalty,penalty);
+          assert.equal(s.strokes,expected);
+          assert(s.ball.every(Number.isFinite));
+          assert.equal(s.done,C.dist(s.ball,h.pin)===0||expected>=h.par+5);
+        }
+        const snapshot=JSON.stringify(s);
+        C.putt(s,0,1);
+        C.applyShot(s,duff,0);
+        assert.equal(JSON.stringify(s),snapshot,'finished hole changed');
+        total+=expected;
+      });
+      totals.push(total);
     }
-    while (!s.done) C.putt(s, undefined, undefined, rng);
-    total += s.strokes;
-  });
-  console.log(name, 'straight-hitter score', total);
-  assert(total >= 30 && total <= 55, name + ' plausible score');
+    const mean=totals.reduce((a,b)=>a+b,0)/totals.length;
+    console.log(name,terrain?'terrain':'flat','20 rounds',Math.min(...totals),Math.max(...totals),'mean',mean);
+    assert(mean>=30 && mean<=(terrain?60:55), name+' implausible average');
+  }
 }
-console.log('ok');
+checkRounds(false);
 
 // terrain physics
 {
@@ -83,22 +114,7 @@ console.log('ok');
 {
   global.Hole3D = require('./hole3d.js');
   require('fs').readdirSync('holes3d').forEach(f => require('./holes3d/' + f));
-  for (const name of Object.keys(C.COURSES)) {
-    let total = 0;
-    C.COURSES[name].holes.forEach((_, i) => {
-      const h = C.hole(name, i), s = C.start(name, i, Hole3D.ground(C, h, Hole3D.get(name, i + 1)));
-      while (!s.done && s.lie !== 'green') {
-        const to = C.dist(s.ball, s.h.pin) + C.elevationTo(s, s.h.pin);
-        const club = Object.keys(CLUBS).find(c => carryOf(c) <= to - 3) || 'Chip';
-        const aim = C.defaultAim(s, carryOf(club));
-        C.applyShot(s, fly(launch({ club, speedMph: CLUBS[club].speed * C.LIE_SPEED[s.lie] }), C.shotGround(s, aim)), aim);
-      }
-      while (!s.done) C.putt(s, undefined, undefined, rng);
-      total += s.strokes;
-    });
-    console.log(name, 'straight-hitter score on 3D terrain', total);
-    assert(total >= 30 && total <= 60, name + ' plausible on terrain');
-  }
+  checkRounds(true);
 }
 console.log('terrain ok');
 
@@ -143,7 +159,7 @@ console.log('putting + OB ok');
   const { clubFromText } = require('./sim.js');
   const cases = { '7': '7 Iron', ' 8 ': '8 Iron', '9': '9 Iron', '5': '5 Iron', '6\n': '6 Iron', 'P': 'PW', 'PW': 'PW', 'S': 'SW', 'SW 56': 'SW',
     '56': 'SW', '52': 'GW', 'A': 'GW', '60': 'LW', 'L': 'LW', '48': 'PW', '10.5': 'Driver', '9.0': 'Driver', 'D': 'Driver',
-    '3': '3 Wood', '15.0': '3 Wood', '5W': '5 Wood', '18.0': '5 Wood', '4H': '4 Hybrid', '': null, 'xyz': null, '#7': '7 Iron' };
+    '4': '4 Iron', '4I': '4 Iron', '3': '3 Wood', '15.0': '3 Wood', '5W': '5 Wood', '18.0': '5 Wood', '4H': '4 Hybrid', '': null, 'xyz': null, '#7': '7 Iron' };
   for (const [txt, want] of Object.entries(cases)) assert.strictEqual(clubFromText(txt), want, `"${txt}" → ${want}`);
   console.log('club reading ok');
 }

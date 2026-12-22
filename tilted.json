@@ -1,0 +1,1213 @@
+[
+  {
+    "title": "Titleist 714 AP2 Forged 4 Iron S Flex 38.25\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/ti-198370",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8268_eac367c7-5d66-4b54-beeb-a3899193f78b.jpg?v=1794950702",
+    "guide": null
+  },
+  {
+    "title": "Cleveland CG4 4 Iron R Flex 38.25\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/cl-197937",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8306_91332d3e-e2d2-420f-87d8-a1e7226236ca.jpg?v=1794950026",
+    "guide": [
+      127.5,
+      76.5,
+      -25.5,
+      -15.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 4 Iron S Flex 38.5\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-194998",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8376_8557ac81-70fd-4baf-8866-3d70189d50ed.jpg?v=1794950641",
+    "guide": [
+      84.0,
+      60.0,
+      -24.0,
+      -4.5
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 4 Iron R Flex 38.5\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-194996",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8058_bd46d048-5aff-411e-a4cc-7816f8b78948.jpg?v=1794949147",
+    "guide": [
+      90.0,
+      72.0,
+      -24.0,
+      -4.5
+    ]
+  },
+  {
+    "title": "Lefty TaylorMade SIM DHY 4 Driving Iron S Flex 38.5\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/le-197930",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8242_150b83e9-368e-4e9e-b335-52cb0f56c476.jpg?v=1794951152",
+    "guide": null
+  },
+  {
+    "title": "PXG 0311XP Gen7 4 Iron R Flex 39\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-194954",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8306_c49f6b77-191f-4a42-8be0-299cf1c7f9dd.jpg?v=1794923257",
+    "guide": [
+      97.5,
+      64.5,
+      -24.0,
+      -4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 4 Iron R Flex 39\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-194955",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8312_e146f91c-242f-4cfb-9ab5-666d31569f4c.jpg?v=1794923763",
+    "guide": [
+      90.0,
+      58.5,
+      -24.0,
+      -4.5
+    ]
+  },
+  {
+    "title": "Women's PXG 0311XP Gen 8 4 Iron W Flex 39.25\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/wo-189121",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8146_d28ee865-70cd-4a7f-859b-a07f40c62a9e.jpg?v=1794923566",
+    "guide": [
+      93.0,
+      54.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 4 Iron R Flex 38.5\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-189120",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8120_2cb2b624-fb52-49f8-a0a3-2bb7bfdcc531.jpg?v=1794923741",
+    "guide": [
+      87.0,
+      52.5,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 Xtreme Dark 4 Iron X Flex 38.5\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198084",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8106_cd4c5619-3842-47ce-9c40-ad2ff642a33e.jpg?v=1794923358",
+    "guide": [
+      97.5,
+      48.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 Xtreme Dark 4 Iron X Flex 39\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198099",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8091_84d7e3ed-7a4f-4d9f-a23c-eaf5a9f117a1.jpg?v=1794923340",
+    "guide": [
+      85.5,
+      45.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 Xtreme Dark 4 Iron S Flex 39\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198085",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8082_3f9e1f9e-fbd7-4c81-9e61-211888dd403e.jpg?v=1794923527",
+    "guide": [
+      85.5,
+      57.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "Lefty PXG 0317T Xtreme Dark 4 Iron S Flex 38.5\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/le-189190",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7792_67e2e319-f477-4baf-b960-6d3964cff1eb.jpg?v=1794948804",
+    "guide": [
+      198.0,
+      51.0,
+      22.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "Lefty PXG 0311XP Gen6 4 Iron R Flex 39.25\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/le-189195",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7823_7e69570b-e693-408e-bb0c-913cedd29115.jpg?v=1794951137",
+    "guide": [
+      195.0,
+      82.5,
+      21.0,
+      -3.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen8 4 Iron S Flex 39.25\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198073",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7615_d9a829f8-1221-48ea-abad-748fa120bf9b.jpg?v=1794950031",
+    "guide": [
+      88.5,
+      37.5,
+      -25.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen8 4 Iron R Flex 39\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198077",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7462_5c7403a7-b9f5-4d6e-8c90-2a97cf76fe4c.jpg?v=1794950728",
+    "guide": [
+      81.0,
+      49.5,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 Xtreme Dark 4 Iron S Flex 38.25\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198083",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7630_96096ef0-24d6-47b0-b5ba-6bd2e19f7444.jpg?v=1794948762",
+    "guide": [
+      81.0,
+      66.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen8 4 Iron S Flex 38.75\"",
+    "expected": "4 Iron",
+    "url": "https://golfroots.com/products/px-198078",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7562_d3f28047-172d-44b7-98c1-74211eb3a1f6.jpg?v=1794950915",
+    "guide": [
+      87.0,
+      55.5,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "Titleist 718 AP3 5 Iron R Flex 37.75\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ti-36673",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8354_aed7d607-2fed-4d91-b172-4a69a0922972.jpg?v=1796786211",
+    "guide": [
+      133.5,
+      66.0,
+      -21.0,
+      -25.5
+    ]
+  },
+  {
+    "title": "Callaway Apex Pro 19 5 Iron S Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ca-198503",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7962_abbb5f09-dd2b-46c2-a910-2e0fc45a7784.jpg?v=1796235338",
+    "guide": [
+      133.5,
+      67.5,
+      -21.0,
+      -21.0
+    ]
+  },
+  {
+    "title": "Titleist 718 T-MB 5 Driving Iron R Flex 37.75\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ti-198573",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW5627_54b8874a-b6e8-4df8-8dbd-b9b45dc56f89.jpg?v=1795745545",
+    "guide": null
+  },
+  {
+    "title": "Women's Nike Slingshot 5 Iron W Flex 37.25\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/wo-199180",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW6654_a360b591-5005-4da9-bb28-022b03c27ec3.jpg?v=1796148816",
+    "guide": [
+      135.0,
+      100.5,
+      -15.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "Women's Acer Series Under Cut Sole 5 Iron W Flex 37\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/wo-36610",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW2837_1c43f25d-a33d-4c32-98c7-c6847e51398e.jpg?v=1795543079",
+    "guide": [
+      126.0,
+      72.0,
+      18.0,
+      -9.0
+    ]
+  },
+  {
+    "title": "Cleveland CG7 5 Iron S Flex 37.75\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/cl-192907",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC1301_6b1d925b-a89b-44e3-a428-290fcfa6914b.jpg?v=1795541770",
+    "guide": [
+      133.5,
+      60.0,
+      -21.0,
+      -19.5
+    ]
+  },
+  {
+    "title": "TaylorMade M1 5 Iron S Flex 37\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ta-198006",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW0224_3493165c-a5cc-4ce7-8f33-1c020d1b9d21.jpg?v=1795096476",
+    "guide": [
+      112.5,
+      67.5,
+      13.5,
+      -7.5
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen 2 5 Iron S Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/px-199773",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1900_80ef474c-9c12-48d0-a3fc-a642f022afa5.jpg?v=1795457055",
+    "guide": [
+      97.5,
+      69.0,
+      -25.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "Titleist T100 2023 5 Iron X Flex 37.5\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ti-199815",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW2139_af9c866d-9994-4bdc-9b6f-82267a0e35dd.jpg?v=1795456276",
+    "guide": [
+      127.5,
+      84.0,
+      -30.0,
+      -18.0
+    ]
+  },
+  {
+    "title": "TaylorMade Rocketballz 5 Iron S Flex 38.25\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ta-197740",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1092_cfa77fbd-f48b-4bd9-899d-a4b19ceece98.jpg?v=1795189626",
+    "guide": [
+      135.0,
+      55.5,
+      13.5,
+      -9.0
+    ]
+  },
+  {
+    "title": "Giga Golf GX 922 Power Max 5 Iron SR Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/gi-36560",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9196_a214b92b-51a8-4ac5-a4de-89a4d6c90c30.jpg?v=1795023281",
+    "guide": [
+      132.0,
+      73.5,
+      -27.0,
+      -21.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 5 Iron R Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/px-189118",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9132_45961ddc-32ed-4d35-ace0-a49d462513e4.jpg?v=1795021859",
+    "guide": [
+      91.5,
+      67.5,
+      -24.0,
+      -4.5
+    ]
+  },
+  {
+    "title": "Wilson Staff D-100 5 Iron R Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/wi-196417",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9492_c8fe3264-bdf1-48ef-9e31-5869ff362b37.jpg?v=1795123113",
+    "guide": [
+      124.5,
+      76.5,
+      -21.0,
+      -13.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 5 Iron SR Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/px-189113",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9061_fd831607-b2e0-4a5b-8b10-5830806f377b.jpg?v=1796179649",
+    "guide": [
+      79.5,
+      76.5,
+      -25.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 5 Iron S Flex 38.25\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/px-189117",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9085_77fca31b-f7d6-45d5-af6a-61fb3fd2a5e1.jpg?v=1795021865",
+    "guide": [
+      85.5,
+      64.5,
+      -25.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 5 Iron R Flex 38\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/px-189116",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9154_4d19e930-e458-4806-b2f1-ebdfc7dae101.jpg?v=1795021657",
+    "guide": [
+      88.5,
+      76.5,
+      -25.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "Nike Vapor Pro Combo 5 Iron R Flex 37.75\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/ni-196537",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1335_9a85250a-8693-4795-9217-cbbb660d19e2.jpg?v=1795189131",
+    "guide": [
+      123.0,
+      61.5,
+      -15.0,
+      -12.0
+    ]
+  },
+  {
+    "title": "PXG 0317 CB Xtreme Dark 5 Iron X Flex 39\"",
+    "expected": "5 Iron",
+    "url": "https://golfroots.com/products/px-189145",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1325_8f2cc697-a973-4f53-94d5-525b2c838512.jpg?v=1795188618",
+    "guide": [
+      105.0,
+      61.5,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "Women's Adams Idea A12OS 6 Iron W Flex 37\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/wo-177478",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1049_dc4d7286-5b02-4a23-b424-7e424756fab1.jpg?v=1796746473",
+    "guide": [
+      169.5,
+      42.0,
+      3.0,
+      -22.5
+    ]
+  },
+  {
+    "title": "Titleist 716 AP1 6 Iron SR Flex 37.25\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ti-199873",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW5633_88bc75f0-c99b-4308-b7eb-338c7125a8fb.jpg?v=1795746411",
+    "guide": null
+  },
+  {
+    "title": "Titleist 710 AP2 Forged 6 Iron S Flex 37.25\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ti-199197",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW4679_03419ef2-8b9e-4035-9b8f-4a505d4e16ee.jpg?v=1795649752",
+    "guide": null
+  },
+  {
+    "title": "Women's Nike Slingshot 6 Iron W Flex 36.75\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/wo-199179",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC2943_02b19ba0-f55c-41ec-b569-2097ee7689ee.jpg?v=1796150257",
+    "guide": [
+      141.0,
+      72.0,
+      19.5,
+      -9.0
+    ]
+  },
+  {
+    "title": "Ping Eye 2 6 Iron S Flex 37\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/pi-199868",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC3313_0e3f306a-3bc8-42cb-a76c-b9c9a59c371d.jpg?v=1796150002",
+    "guide": [
+      133.5,
+      87.0,
+      -12.0,
+      -19.5
+    ]
+  },
+  {
+    "title": "TaylorMade Rbladez 6 Iron S Flex 37.5\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ta-199777",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW5859_427807ea-e89a-455b-8bab-e703834468ed.jpg?v=1795745471",
+    "guide": null
+  },
+  {
+    "title": "TaylorMade Speedblade 6 Iron R Flex 37.75\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ta-196535",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW4559_aba1afe0-e9f0-4a0c-95ae-3a349027bfcb.jpg?v=1795650028",
+    "guide": null
+  },
+  {
+    "title": "Titleist AP1 6 Iron S Flex 37.25\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ti-195376",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW4566_85bf6516-ea45-4697-a3c2-5cb115986a45.jpg?v=1795648328",
+    "guide": null
+  },
+  {
+    "title": "Nike SQ Machspeed 6 Iron Uniflex 37.5\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ni-36585",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW2337_436d8959-dfb6-4d99-882d-a798c7b82804.jpg?v=1795456196",
+    "guide": [
+      79.5,
+      76.5,
+      10.5,
+      -9.0
+    ]
+  },
+  {
+    "title": "Ping G25 6 Iron S Flex 37\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/pi-198886",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW2317_4073c611-73f4-47da-9d18-453796dca3fa.jpg?v=1795455678",
+    "guide": [
+      148.5,
+      109.5,
+      -21.0,
+      -16.5
+    ]
+  },
+  {
+    "title": "Women's Ping Rhapsody 2015 6 Iron W Flex 37\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/wo-198865",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1894_5374d203-0504-4ee5-967a-bbebcc332c52.jpg?v=1795456689",
+    "guide": [
+      139.5,
+      84.0,
+      -19.5,
+      -24.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 4 Xtreme Dark 6 Iron S Flex 37.25\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/px-196532",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW0914_446197f4-fa88-4e36-a31d-30d123b9a456.jpg?v=1795189227",
+    "guide": [
+      100.5,
+      78.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "Wilson Staff D-100 6 Iron R Flex 37.5\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/wi-196418",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9522_488876d2-d59d-47e1-bbe5-11bb71ae4307.jpg?v=1795125469",
+    "guide": [
+      129.0,
+      88.5,
+      -24.0,
+      -12.0
+    ]
+  },
+  {
+    "title": "PXG 0317 ST Milled Blades XD 6 Iron R Flex 37.5\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/px-189146",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1420_0aad67a5-a54f-4c91-86eb-4877e5c1d8a1.jpg?v=1795208583",
+    "guide": [
+      108.0,
+      51.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311T Gen 8 6 Iron R Flex 37.75\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/px-189141",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1386_f43408c5-3617-4149-b95d-8478553754f0.jpg?v=1795207750",
+    "guide": [
+      105.0,
+      54.0,
+      -24.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "TaylorMade M2 6 Iron S Flex 37.75\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/ta-197965",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW0012_578423ea-8f6f-4618-be7f-2411729c79ea.jpg?v=1795096666",
+    "guide": null
+  },
+  {
+    "title": "Ping G440 6 Iron SR Flex 37.25\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/pi-194832",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9823_231dcbc4-eb6e-4c7f-9c0e-4359a52f4097.jpg?v=1795125365",
+    "guide": [
+      117.0,
+      88.5,
+      -21.0,
+      -15.0
+    ]
+  },
+  {
+    "title": "Women's Callaway RAZR X 6 Iron W Flex 36.25\"",
+    "expected": "6 Iron",
+    "url": "https://golfroots.com/products/wo-195925",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9628_9ecd2755-261a-4894-9654-09083157d036.jpg?v=1795122952",
+    "guide": [
+      127.5,
+      61.5,
+      -21.0,
+      -13.5
+    ]
+  },
+  {
+    "title": "Nike Vapor Pro Combo 7 Iron R Flex 36.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/ni-196538",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW5824_7ee84de3-f940-438e-9c47-05a1e922b66c.jpg?v=1795745635",
+    "guide": null
+  },
+  {
+    "title": "Women's Acer Series Under Cut Sole 7 Iron W Flex 35.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/wo-36611",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW3503_2ddb4c5e-706c-4dca-8cf5-8679d1023dad.jpg?v=1795544091",
+    "guide": [
+      129.0,
+      72.0,
+      -12.0,
+      -13.5
+    ]
+  },
+  {
+    "title": "XXIO 12 7 Iron R Flex 38.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/xx-194874",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW5523_c379fefb-9305-4e64-91ff-004c2bcfb6d2.jpg?v=1795745319",
+    "guide": null
+  },
+  {
+    "title": "XXIO Prime 9 7 Iron R Flex 37\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/xx-194859",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW4578_c8c55858-792a-41e9-9c7a-4c342efd4f75.jpg?v=1795648722",
+    "guide": null
+  },
+  {
+    "title": "Callaway Big Bertha OS 7 Iron R Flex 37\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/ca-198014",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW0217_f9b80a0f-b34b-4889-841b-19fbf5f8fc54.jpg?v=1795096566",
+    "guide": [
+      163.5,
+      111.0,
+      -15.0,
+      -18.0
+    ]
+  },
+  {
+    "title": "Women's PXG 0311XP Gen 8 7 Iron W Flex 36.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/wo-189129",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9093_58681f93-8985-47cb-8917-284d68a6e827.jpg?v=1795021182",
+    "guide": [
+      90.0,
+      54.0,
+      -21.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 7 Iron SR Flex 37.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-189106",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9069_4fa4b314-490b-4da9-8be6-85cdb1271afb.jpg?v=1795021979",
+    "guide": [
+      106.5,
+      58.5,
+      -21.0,
+      -7.5
+    ]
+  },
+  {
+    "title": "PXG 0311T Gen 8 7 Iron S Flex 36.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-189143",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1394_911b2309-b27a-445b-804b-688267965de4.jpg?v=1795208295",
+    "guide": [
+      126.0,
+      40.5,
+      -21.0,
+      -9.0
+    ]
+  },
+  {
+    "title": "PXG 0317T 7 Iron S Flex 37.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-189150",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1400_118fa415-c153-4a83-836a-72ff7e4e03fd.jpg?v=1795208005",
+    "guide": [
+      97.5,
+      51.0,
+      -19.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "Women's Cobra Transition-S 7 Iron W Flex 36.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/wo-197970",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC9597_1144447f-b523-4583-987c-3e8ca7247c33.jpg?v=1795123232",
+    "guide": [
+      106.5,
+      75.0,
+      13.5,
+      -12.0
+    ]
+  },
+  {
+    "title": "Titleist AP2 7 Iron S Flex 36.5\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/ti-197529",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9831_8d8f5611-c72e-4ebe-8baf-14f29d49cbfb.jpg?v=1795123767",
+    "guide": [
+      150.0,
+      70.5,
+      -30.0,
+      -22.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 Xtreme Dark 7 Iron S Flex 37.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-189165",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8997_27f96947-91db-4fb6-a1fb-3fca4444c388.jpg?v=1795023255",
+    "guide": [
+      90.0,
+      63.0,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 Xtreme Dark 7 Iron S Flex 36.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-189163",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8895_56641a37-f295-4e85-bc67-b6f645333d66.jpg?v=1795023589",
+    "guide": [
+      96.0,
+      66.0,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 7 Iron R Flex 37.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-194990",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8370_6058b4a1-c393-4f0c-9158-e6585872ca1f.jpg?v=1794949033",
+    "guide": [
+      96.0,
+      46.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "Lefty PXG 0311XP Gen7 7 Iron R Flex 37.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/le-189093",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8476_4e80b26e-5dc5-43e5-9bf3-5b03982706b7.jpg?v=1795021822",
+    "guide": [
+      205.5,
+      64.5,
+      22.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "Lefty PXG 0311XP Gen7 7 Iron R Flex 37.25\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/le-189092",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8493_1b98f4e6-221c-4b7a-af2b-8ed7e0fe3419.jpg?v=1795020939",
+    "guide": [
+      205.5,
+      63.0,
+      22.5,
+      -4.5
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 7 Iron R Flex 36.5\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-189083",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8343_7f4cb6d2-db82-441e-8dcd-e99d6809a98d.jpg?v=1794949449",
+    "guide": [
+      96.0,
+      63.0,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311P Gen7 7 Iron R Flex 36.75\"",
+    "expected": "7 Iron",
+    "url": "https://golfroots.com/products/px-194988",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8356_266e57dc-79ea-4883-ae25-5d4df20e43c5.jpg?v=1794950307",
+    "guide": [
+      100.5,
+      63.0,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "TaylorMade Tour Preferred MB 2014 8 Iron X Flex 36.5\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/ta-199826",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW2158_0199aa40-4832-4c49-8982-c12d0150b321.jpg?v=1795457103",
+    "guide": [
+      123.0,
+      40.5,
+      22.5,
+      16.5
+    ]
+  },
+  {
+    "title": "Titleist 714 AP1 8 Iron R Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/ti-198794",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW0405_66ab44d0-1da7-47c4-af90-a38ff5cd538e.jpg?v=1795096158",
+    "guide": null
+  },
+  {
+    "title": "Titleist T300 8 Iron R Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/ti-36571",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9485_36af5976-fb0c-4ae4-8df9-2e7db7bd3801.jpg?v=1795122399",
+    "guide": [
+      133.5,
+      67.5,
+      28.5,
+      18.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 8 Iron R Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189109",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9114_ebb9345c-8093-4fb6-90b7-975b1b21cf95.jpg?v=1795023044",
+    "guide": [
+      96.0,
+      25.5,
+      25.5,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0317T 8 Iron S Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189152",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC0361_a605c6c0-37d4-4bed-87f8-5e3ce8b93f66.jpg?v=1795188812",
+    "guide": [
+      121.5,
+      54.0,
+      21.0,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0311T Gen 8 8 Iron S Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189142",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1349_085b5d21-36fa-4230-9471-1c70fbd47278.jpg?v=1795207722",
+    "guide": [
+      109.5,
+      37.5,
+      25.5,
+      6.0
+    ]
+  },
+  {
+    "title": "PXG 0317T 8 Iron R Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189153",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1407_5f2658b0-a50e-4152-8962-04524773c07d.jpg?v=1795208185",
+    "guide": [
+      118.5,
+      54.0,
+      22.5,
+      4.5
+    ]
+  },
+  {
+    "title": "Callaway Hawk Eye Vft 8 Iron R Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/ca-179679",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9635_88134c8b-1f2a-42df-a8d4-377eeafd456e.jpg?v=1795124329",
+    "guide": [
+      120.0,
+      84.0,
+      24.0,
+      15.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 Xtreme Dark 8 Iron S Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189164",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8967_e86506c7-e09d-4b29-9843-077ef5e23c7e.jpg?v=1795021550",
+    "guide": [
+      90.0,
+      31.5,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0311 Forged 8 Iron S Flex 36.5\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-198381",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8249_bfd969ac-ac88-4922-bd96-fc21bb45f9ed.jpg?v=1794949167",
+    "guide": null
+  },
+  {
+    "title": "PXG 0311P Gen7 8 Iron R Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189084",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8349_e13939d3-1310-4bec-99bf-a068b5894543.jpg?v=1794950714",
+    "guide": [
+      109.5,
+      52.5,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 8 Iron S Flex 36.25\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-194966",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7959_6b100790-1cc8-4c18-8681-dd18c63d752c.jpg?v=1794950527",
+    "guide": [
+      106.5,
+      69.0,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 8 Iron SR Flex 36.5\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-194971",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7986_6888af70-5020-4acc-8dbc-2cd2e4325a63.jpg?v=1794949030",
+    "guide": [
+      115.5,
+      66.0,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "Women's PXG 0311XP Gen 8 8 Iron W Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/wo-189107",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8233_34c120bc-67da-4041-b4b0-073bf03f4cdd.jpg?v=1794923736",
+    "guide": [
+      105.0,
+      64.5,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 Xtreme Dark 8 Iron R Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-198101",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8220_73c597a0-5abc-4b6e-acc7-100d8886ab12.jpg?v=1794923866",
+    "guide": [
+      99.0,
+      60.0,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 Xtreme Dark 8 Iron S Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-198095",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8226_711bcad5-b41e-47a2-8be0-c7ac9579185c.jpg?v=1794923622",
+    "guide": [
+      106.5,
+      57.0,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "Lefty PXG 0311XP Gen 8 8 Iron SR Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/le-189205",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7894_8f472a7e-e1e8-4fd8-8f37-3f7cbee80351.jpg?v=1794950649",
+    "guide": [
+      201.0,
+      52.5,
+      24.0,
+      -4.5
+    ]
+  },
+  {
+    "title": "PXG 0311T Gen 8 Xtreme Dark 8 Iron R Flex 36.75\"",
+    "expected": "8 Iron",
+    "url": "https://golfroots.com/products/px-189178",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7521_0f965881-87a6-4b44-8762-4036f122a334.jpg?v=1794949258",
+    "guide": [
+      90.0,
+      36.0,
+      24.0,
+      4.5
+    ]
+  },
+  {
+    "title": "Nike Vapor Pro 9 Iron R Flex 35.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/ni-196539",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW5895_ce80eab3-3c76-4b08-b40e-f11d8cbb0c7c.jpg?v=1795745579",
+    "guide": null
+  },
+  {
+    "title": "Women's Acer Series Under Cut Sole 9 Iron W Flex 34.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/wo-36612",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW3510_8dfcf805-357b-4578-ac13-24dd49945a87.jpg?v=1795541679",
+    "guide": [
+      129.0,
+      82.5,
+      -18.0,
+      -10.5
+    ]
+  },
+  {
+    "title": "Ping G20 9 Iron S Flex 35\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/pi-36606",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7399_25cb2187-6cc6-4287-8c1b-98991a7061d2.jpg?v=1796179589",
+    "guide": [
+      156.0,
+      106.5,
+      -18.0,
+      -16.5
+    ]
+  },
+  {
+    "title": "Callaway X Hot N14 9 Iron Uniflex 35.5\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/ca-197488",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC9690_edbbe318-2469-4425-a207-169dcfc813c7.jpg?v=1795123684",
+    "guide": [
+      147.0,
+      84.0,
+      -16.5,
+      -21.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 9 Iron SR Flex 36.25\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-189126",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9202_27c9fd1b-013c-4f3c-b4be-b45ebb9dca20.jpg?v=1795023702",
+    "guide": [
+      106.5,
+      46.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 9 Iron SR Flex 36.25\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-189134",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9076_0dabef76-91c9-4477-9866-fcc8eec092b5.jpg?v=1795021547",
+    "guide": [
+      109.5,
+      45.0,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 9 Iron SR Flex 36.25\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-189105",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9182_7233713e-33a8-4528-94df-bc8737864d66.jpg?v=1795023249",
+    "guide": [
+      114.0,
+      70.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0317 CB Xtreme Dark 9 Iron S Flex 35.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-189147",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW1365_dc156893-7613-4c76-b1d3-80acf4da6a68.jpg?v=1795207777",
+    "guide": [
+      123.0,
+      61.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311 Forged 9 Iron S Flex 36\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-198385",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9815_63e8e39a-a094-42a7-aa67-a9a90759e296.jpg?v=1795122564",
+    "guide": [
+      139.5,
+      72.0,
+      -24.0,
+      -18.0
+    ]
+  },
+  {
+    "title": "TaylorMade R11 9 Iron S Flex 36.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/ta-194324",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW9696_34d0e307-f448-4cd9-aa0d-b54ecdeefc77.jpg?v=1795125119",
+    "guide": [
+      129.0,
+      70.5,
+      -12.0,
+      -15.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen 8 Xtreme Dark 9 Iron R Flex 36.25\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-198116",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8602_ad22e2a8-8bc6-4190-9fe5-72aaca9e841a.jpg?v=1795023353",
+    "guide": [
+      105.0,
+      61.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "Titleist 716 AP2 Forged 9 Iron S Flex 36\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/ti-198377",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8286_a22b781b-d2ad-4935-b8dd-53116775760f.jpg?v=1794949845",
+    "guide": null
+  },
+  {
+    "title": "Titleist 714 AP2 Forged 9 Iron S Flex 35.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/ti-36525",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8280_d31ce115-330e-4648-a1f4-0ce3a6d55dfa.jpg?v=1794949261",
+    "guide": null
+  },
+  {
+    "title": "PXG 0311P Gen7 9 Iron S Flex 35.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-189082",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW8394_6af5256d-15a2-4aee-a3f2-dbeb1881cd2a.jpg?v=1794949627",
+    "guide": [
+      117.0,
+      55.5,
+      -21.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 9 Iron SR Flex 36\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-194968",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7932_432e0ce6-9b7b-4e91-876e-bceb49fdee20.jpg?v=1794948810",
+    "guide": [
+      118.5,
+      73.5,
+      -21.0,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 9 Iron SR Flex 36.25\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-194967",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7974_57692007-d11a-4c56-a4a5-33ea275fff5a.jpg?v=1794949263",
+    "guide": [
+      109.5,
+      40.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "PXG 0311XP Gen7 9 Iron SR Flex 35.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/px-194975",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/SMW7980_a04bf733-074a-44d6-ae0b-e33676248649.jpg?v=1794951206",
+    "guide": [
+      123.0,
+      73.5,
+      -22.5,
+      -6.0
+    ]
+  },
+  {
+    "title": "Women's PXG 0311XP Gen 8 9 Iron W Flex 35.75\"",
+    "expected": "9 Iron",
+    "url": "https://golfroots.com/products/wo-189135",
+    "photo": "https://cdn.shopify.com/s/files/1/0626/0513/2024/files/DSC8284_78b6e670-85f7-44eb-9457-37791215241d.jpg?v=1794923376",
+    "guide": [
+      105.0,
+      54.0,
+      -22.5,
+      -6.0
+    ]
+  }
+]

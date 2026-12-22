@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8"><title>Tripod camera checks</title>
+<style>body{background:#11251b;color:white;font:16px system-ui}iframe{position:absolute;left:-2000px;width:900px;height:600px}canvas{width:420px}pre{white-space:pre-wrap}</style>
+<h1>Angled camera simulations</h1><p id="progress">Loading GolfSim…</p><pre id="report"></pre>
+<iframe src="index.html" title="GolfSim test instance"></iframe>
+<script>
+// Run via a local static server. Only video pixels and timestamps enter matCam.
+const app=document.querySelector('iframe');
+app.onload=async()=>{
+  const win=app.contentWindow, doc=win.document;
+  const progress=document.querySelector('#progress'), report=document.querySelector('#report');
+  try{
+    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+    canvas.width=1280;canvas.height=720;document.body.append(canvas);
+    const overlay=doc.createElement('canvas'), wrap=doc.createElement('div'), status=doc.createElement('p');
+    wrap.style.width='420px';overlay.style.cssText='width:420px;height:236.25px';
+    wrap.append(overlay);doc.body.append(wrap,status);
+    let next;
+    Object.assign(canvas,{videoWidth:1280,videoHeight:720,currentTime:0,play:()=>Promise.resolve(),
+      requestVideoFrameCallback:cb=>next=cb});
+    Object.defineProperty(win.navigator,'mediaDevices',{value:{getUserMedia:async()=>({})}});
+    const shots=[],results=[];
+    win.matCam(canvas,overlay,status,()=>0,()=>35,()=>60,r=>{shots.push(r);return frames=>{r.wide=frames;};});
+    await new Promise(r=>setTimeout(r,50));
+    const panel=wrap.previousElementSibling, select=panel.querySelector('select');
+    select.value='angled';
+    let ms=0,seed=139;
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const tick=()=>next(ms,{mediaTime:ms/1000});
+    tick();
+    function run(angle,fps,mph,mode,path){
+      const start=shots.length, rad=angle*Math.PI/180, yaw=path*Math.PI/180;
+      // Perspective projection independent of the calibration implementation.
+      function project(x,y){
+        const k=960/(2+y*Math.sin(rad));
+        if(mode==='rotated taps'){
+          const u=x*k,v=y*Math.cos(rad)*k;
+          return [618+u*Math.cos(.23)-v*Math.sin(.23),379+v*Math.cos(.23)+u*Math.sin(.23)];
+        }
+        return [640+x*k,360+y*Math.cos(rad)*k];
+      }
+      function polygon(points,fill){
+        ctx.fillStyle=fill;ctx.beginPath();
+        for(const p of points)ctx.lineTo(...project(...p));
+        ctx.closePath();ctx.fill();
+      }
+      function rect(x,y,w,h,fill){
+        polygon([[x-w,y-h],[x+w,y-h],[x+w,y+h],[x-w,y+h]].map(([u,v])=>
+          [u*Math.cos(yaw)-v*Math.sin(yaw),u*Math.sin(yaw)+v*Math.cos(yaw)]),fill);
+      }
+      select.onchange();
+      const bounds=overlay.getBoundingClientRect();
+      ctx.fillStyle='#456348';ctx.fillRect(0,0,1280,720);
+        polygon([[-.2032,-.1524],[-.2032,.1524],[.2032,.1524],[.2032,-.1524]],'#397744');
+      if(mode==='automatic'){
+        Array.from(panel.querySelectorAll('button')).find(b=>b.textContent==='Find green mat').click();
+      }
+      for(const [x,y] of mode==='automatic'?[[-.2032,0],[0,0]]:[[-.2032,-.1524],[-.2032,.1524],[.2032,.1524],[.2032,-.1524],[0,0]]){
+        const [u,v]=project(x,y), jitter=()=>mode==='tap error'?(random()-.5)*4:mode==='rotated taps'?(random()-.5)*6:0;
+        overlay.dispatchEvent(new win.MouseEvent('click',{clientX:bounds.left+u*bounds.width/1280+jitter(),clientY:bounds.top+v*bounds.height/720+jitter()}));
+      }
+      const phase=random(),step=1000/fps;
+      for(let i=-Math.ceil(fps*.24);i<fps*.84;i++){
+        ms+=step;
+        const t=(i+phase)*step;
+        if(mode==='dropped' && Math.abs(t)<55 && random()<.28)continue;
+        ctx.fillStyle='#456348';ctx.fillRect(0,0,1280,720);
+        polygon([[-.2032,-.1524],[-.2032,.1524],[.2032,.1524],[.2032,-.1524]],'#397744');
+        if(t>0 && !['practice','shadow practice','shadow only'].includes(mode))rect(.016,0,.064,.033,mode==='faint'?'#598553':'#d2bf65');
+        const x=mph*.44704*t/1000;
+        if(Math.abs(x)<1.55 && !['mark only','shadow only'].includes(mode)){
+          rect(x,0,.039,.051,'#202222');
+          if(mode!=='no tape')rect(x,0,.013,.013,'#fa209c');
+        }
+        if(mode==='shadow'||mode==='shadow practice'||mode==='shadow only'){
+          ctx.fillStyle='rgba(0,0,0,.32)';ctx.fillRect(480+Math.min(t,300),0,185,720);
+        }
+        if(mode==='diagonal shade'){
+          ctx.save();ctx.translate(620-t*.8,360);ctx.rotate(.53);
+          ctx.fillStyle='rgba(0,0,0,.46)';ctx.fillRect(-90,-600,180,1200);ctx.restore();
+        }
+        tick();
+      }
+      const out=shots[start], speed=out?.speedMph;
+      results.push({wideFrames:out?.wide?.length,wideStart:out?.wide?.[0]?.dt,wideEnd:out?.wide?.at(-1)?.dt,sparse:!!out?.sparse,confidence:out?.confidence,frames:out?.clip?.length,mode,angle,fps,mph,path,shots:shots.length-start,speed,error:speed?Math.abs(speed-mph):null,
+        pathError:out?Math.abs(out.mark.path-path):null});
+      shots.length=start;
+    }
+    for(const mode of ['clean','tap error','dropped','shadow','no tape','faint','practice','mark only','automatic','diagonal shade','shadow practice','shadow only','rotated taps']){
+      for(const angle of [20,40,55])for(const fps of [30,60,120,240]){
+        for(const [mph,path] of [[48,-7],[78,0],[105,8]])run(angle,fps,mph,mode,path);
+        progress.textContent=results.length+' / 468';
+        await new Promise(r=>setTimeout(r,0));
+      }
+    }
+    function summary(label,rows){
+      const good=rows.filter(r=>r.speed),mae=k=>good.length?(good.reduce((s,r)=>s+r[k],0)/good.length).toFixed(2):'–';
+      return [label,rows.length,good.length,good.filter(r=>r.error>5).length,mae('error'),mae('pathError'),rows.filter(r=>r.shots>1).length].join(' | ');
+    }
+    const groups=[...new Set(results.map(r=>r.mode))];
+    report.textContent=['Group | trials | scored | >5 mph error | speed MAE | path MAE | duplicates',
+      ...groups.map(k=>summary(k,results.filter(r=>r.mode===k))),
+      ...[30,60,120,240].map(k=>summary('clean '+k,results.filter(r=>r.mode==='clean'&&r.fps===k)))].join('\n');
+    window.results=results; progress.textContent='Done';
+  } catch(e){progress.textContent='Error '+e.stack;}
+};
+</script>

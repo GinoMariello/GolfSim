@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GolfSim · Mat replay</title>
+<style>
+body{background:#0b201c;color:#effaf1;font:16px/1.5 system-ui;margin:5vw auto;padding:0 4vw;max-width:960px}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em;margin:0}
+p,th{color:#aecac1}button,select{background:#183d34;color:inherit;border:1px solid #487266;border-radius:8px;padding:10px;font:inherit}
+button{background:#bcf787;color:#10251c;font-weight:bold;cursor:pointer}
+main{display:grid;grid-template-columns:1fr 1.2fr;gap:28px;margin:24px 0}
+canvas{width:100%;border-radius:12px;display:block}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+td,th{text-align:right;padding:8px 2px;border-bottom:1px solid #30534a}td:first-child,th:first-child{text-align:left}
+.bad{color:#ffab83}strong{color:#bcf787}small{color:#aecac1}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+<h1>Mat camera replay</h1>
+<p>Driver · Synthetic overhead view · Target ↑ · Slow motion near impact</p>
+<select aria-label="Swing" id="choice"></select> <button id="play">Replay</button>
+<main>
+<div><canvas id="screen" width="160" height="120"></canvas><small id="clock"></small></div>
+<div><strong id="status" role="status"></strong>
+<table><thead><tr><th>Metric</th><th>GolfSim</th><th>Reference</th><th>Error</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<p>Club speed and path are compared with the simulated swing. Ball speed and carry use Trackman tour averages for the two tour presets. A dash means no independent benchmark is available.</p>
+<small>Review limits are ±3 mph club speed, ±3° path, ±8 mph ball speed and ±15 yd carry. Practice requires an explicit practice event and no shot.</small>
+<script src="sim.js"></script><script src="strikedet.js"></script><script src="swing_replay.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const ctx = el('screen').getContext('2d');
+const names = ['Club (mph)','Path (°)','Ball (mph)','Carry (yd)','Total (yd)','Offline (yd)','Apex (yd)'];
+for (const test of Replay.cases) el('choice').add(new Option(test.name));
+let timer;
+function run() {
+  clearTimeout(timer);
+  const test = Replay.cases[el('choice').selectedIndex], result = Replay.reader();
+  const stream = Replay.camera(test.swing, test.seed);
+  el('rows').replaceChildren();
+  el('status').className = '';
+  function tick() {
+    const { value, done } = stream.next();
+    const events = result.events.join(' → ') || 'No event';
+    if (!done) {
+      ctx.putImageData(new ImageData(value.frame, Replay.W, Replay.H), 0, 0);
+      result.push(value);
+      el('clock').textContent = value.ms + ' ms · ' + result.shots.length + ' shots';
+      el('status').textContent = 'Reading frames… ' + events;
+      timer = setTimeout(tick, 40);
+      return;
+    }
+    const { ok, rows } = Replay.compare(test, result);
+    el('status').textContent = (ok ? 'Pass' : 'Review') + ' · ' + events;
+    el('status').className = ok ? '' : 'bad';
+    rows.forEach((r,i) => {
+      const tr = el('rows').insertRow();
+      if (!r.ok) tr.className = 'bad';
+      for (const v of [names[i], r.value.toFixed(1), r.expected ?? '—', r.error === null ? '—' : (r.error > 0 ? '+' : '') + r.error.toFixed(1)]) tr.insertCell().textContent = v;
+    });
+  }
+  tick();
+}
+el('play').onclick = el('choice').onchange = run;
+run();
+</script></html>

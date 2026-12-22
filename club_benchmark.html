@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><title>Independent club stamp comparison</title>
+<pre id="log"></pre>
+<script src="sim.js"></script><script src="clubreader.js"></script>
+<script src=".club-eval/old.js"></script>
+<script src="club-glyphs.js"></script><script src="club-scan.js"></script>
+<script>
+(async()=>{
+  const rows=[], dev=location.search.includes('dev');
+  const manifest=await (await fetch('club_benchmark.json')).json();
+  let bag={};
+  for(const [id,item] of manifest.entries()){
+    if((id<24)!==dev)continue;
+    const im=new Image();im.src='.club-eval/'+id+'.jpg';await im.decode();
+    const frames=[ClubScan.capture(im)];
+    // Each six-club bag is enrolled once, then challenged with a fresh
+    // rendering of the same view. These are NOT independent photo angles.
+    if(id%6===0)bag={};
+    const sig=ClubScan.describe(frames[0]).signature;
+    if(sig)bag[item.expected]={samples:[sig]};
+    if(id%6===5){
+      for(let ref=id-5;ref<=id;ref++){
+        const photo=new Image();photo.src='.club-eval/'+ref+'.jpg';await photo.decode();
+        for(const degrees of [-12,-7,7,12]){
+          const c=ClubScan.capture(photo),g=c.getContext('2d');
+          g.translate(180,117);g.rotate(degrees*Math.PI/180);
+          const scale=360/(Math.min(photo.width,photo.height)*.44);
+          g.scale(scale,scale);g.drawImage(photo,-photo.width/2,-photo.height/2);
+          const hits=[OldScan,ClubScan].map(r=>r.match(r.describe(c),bag)?.club||null);
+          rows.push([ref,'rotation '+degrees,manifest[ref].expected,...hits]);
+        }
+      }
+    }
+    if(item.guide){
+      const [x,y,dx,dy]=item.guide, c=document.createElement('canvas');
+      c.width=360;c.height=234;
+      const g=c.getContext('2d'),scale=234/(Math.hypot(dx,dy)*1.6);
+      g.translate(180,117);g.rotate(Math.atan2(dx,dy));g.scale(scale,scale);
+      g.translate(-x,-y-75);g.drawImage(im,0,0,300,450);
+      frames.push(c);
+    }
+    for(const [mode,c] of frames.entries()){
+      const guesses=[];
+      for(const reader of [OldScan,ClubScan]){
+        const hit=reader.describe(c).signature && await reader.read(c);
+        guesses.push(hit?.club||null);
+      }
+      rows.push([id,mode?'guided':'center',item.expected,...guesses]);
+    }
+  }
+  document.querySelector('#log').textContent=JSON.stringify(rows);window.results=rows;
+})().catch(e=>window.failure=String(e));
+</script>

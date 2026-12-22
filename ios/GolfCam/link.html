@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><script src="peerjs.min.js"></script>
+<script>
+let peer, link, timer;
+function report(state,detail='') {
+  window.webkit.messageHandlers.range.postMessage({state,detail});
+}
+function closeLink(){
+  clearTimeout(timer);
+  const old=peer;
+  peer=link=null;
+  if(old) old.destroy();
+}
+function pair(code){
+  closeLink();
+  const p=peer=new Peer();
+  function fail(message){
+    if(peer!==p) return;
+    closeLink();report('offline',message);
+  }
+  timer=setTimeout(()=>fail('Pairing timed out. Check the code and internet.'),15000);
+  p.on('error',()=>fail('Connection failed. Check the code and network.'));
+  p.on('open',()=>{
+    if(peer!==p) return;
+    const c=link=p.connect('matrange-v1-'+code,{reliable:true});
+    c.on('open',()=>c.send({type:'hello',role:'camera',native:true}));
+    c.on('close',()=>fail('Range disconnected. Pair again.'));
+    c.on('error',()=>fail('Connection lost. Pair again.'));
+    c.on('data',m=>{
+      if(c!==link) return;
+      if(m?.type==='club' && typeof m.club==='string'){
+        clearTimeout(timer);report('online',m.club);
+      }
+      if(m?.type==='cameraAck')report('ack',m.id);
+    });
+  });
+}
+function deliver(json,id){
+  if(!link?.open) return false;
+  link.send({...JSON.parse(json),id,t:Date.now()});
+  return true;
+}
+report('ready');
+</script>

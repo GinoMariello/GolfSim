@@ -6,6 +6,7 @@ const Sim = (() => {
     '3 Wood': { speed: 87, smash: 1.43, launch: 11, spin: 3300 },
     '5 Wood': { speed: 85, smash: 1.42, launch: 12, spin: 3800 },
     '4 Hybrid': { speed: 83, smash: 1.4, launch: 13, spin: 4300 },
+    '4 Iron': { speed: 82, smash: 1.39, launch: 13, spin: 4650 },
     '5 Iron': { speed: 80, smash: 1.38, launch: 14, spin: 5000 },
     '6 Iron': { speed: 78, smash: 1.36, launch: 16, spin: 5600 },
     '7 Iron': { speed: 76, smash: 1.33, launch: 18, spin: 6300 },
@@ -20,7 +21,7 @@ const Sim = (() => {
   };
 
   // What's printed on a club's sole → our club. Irons/woods/hybrids show a number, wedges a letter or loft (46–64°),
-  // drivers "D", "1" or a loft like 9 / 10.5. ponytail: one bag layout (no 3/4-iron, one hybrid); nearest club wins.
+  // drivers "D", "1" or a loft like 9 / 10.5. ponytail: one bag layout (no 3-iron, one hybrid); nearest club wins.
   function clubFromText(raw) {
     const t = String(raw).toUpperCase().replace(/[^0-9A-Z.]/g, ' ').trim();
     if (!t) return null;
@@ -42,7 +43,7 @@ const Sim = (() => {
       if (n >= 58 && n <= 64) return 'LW';
       if (n === 1) return 'Driver';
       if (n === 3) return '3 Wood';
-      if (n === 4) return '4 Hybrid';
+      if (n === 4) return '4 Iron';
       if (n >= 5 && n <= 9) return n + ' Iron';
     }
     return null;
@@ -120,20 +121,40 @@ const Sim = (() => {
     let apex = 0, t = 0;
     const Y = 1.09361;
     while (t < 15) {
-      const u = v.map((c, i) => c - wv[i]), s = Math.hypot(...u), S = r * w / s;   // u = ball velocity through the air
-      const Cd = 0.2 + 0.25 * S, Cl = Math.min(0.42, 2.6 * S - 3.4 * S * S);   // fitted: irons peak 25–35 yd and land at 44–50°
+      const u = v.map((c, i) => c - wv[i]), s = Math.max(1e-6, Math.hypot(...u)), S = r * w / s;   // u = ball velocity through the air
+      // Experimental golf-ball lift fit (Lyu et al., 2018, Fig. 4).
+      // Hold lift at the vertex beyond the rising branch: extrapolating
+      // the quadratic into slow, high-spin flight would reverse lift.
+      const spinRatio = Math.min(S, 1.99 / (2 * 3.25));
+      const Cd = 0.2 + 0.25 * S, Cl = spinRatio * (1.99 - 3.25 * spinRatio);
       const cr = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
       const cn = Math.hypot(...cr) || 1, k = 0.5 * rho * A * s * s / m;
-      for (let i = 0; i < 3; i++) v[i] += (-k * Cd * u[i] / s + k * Cl * cr[i] / cn - (i === 2 ? g : 0)) * dt;
-      for (let i = 0; i < 3; i++) p[i] += v[i] * dt;
+      const before = p.slice();
+      // Integrate displacement with the mean velocity across the step.
+      for (let i = 0; i < 3; i++) {
+        const dv = (-k * Cd * u[i] / s + k * Cl * cr[i] / cn - (i === 2 ? g : 0)) * dt;
+        p[i] += (v[i] + 0.5 * dv) * dt;
+        v[i] += dv;
+      }
+      // Interpolate the ground crossing instead of counting the whole
+      // final step (which can travel several inches underground).
+      const clearance = q => q[2] - ground(q[0] * Y, q[1] * Y) / Y;
+      const end = v[2] < 0 ? clearance(p) : Infinity;
+      if (end <= 0) {
+        const start = Math.max(0, clearance(before));
+        const fraction = start / (start - end || 1);
+        for (let i = 0; i < 3; i++) p[i] = before[i] + fraction * (p[i] - before[i]);
+        t += dt * fraction;
+        w *= 1 - dt * fraction / 25;
+        break;
+      }
       w *= 1 - dt / 25; t += dt;
       apex = Math.max(apex, p[2]);
       if (Math.round(t / dt) % 10 === 0) pts.push(p.slice());
-      if (v[2] < 0 && p[2] * Y <= ground(p[0] * Y, p[1] * Y)) break;   // landed
     }
     pts.push(p.slice());
     const descent = Math.atan2(-v[2], Math.hypot(v[0], v[1])) * 180 / Math.PI;
-    const carry = p[1] * Y;
+    const carry = Math.hypot(p[0], p[1]) * Y;
     const roll = Math.max(0, (55 - descent) / 55) * 0.18 * carry * (spin > 5000 ? 0.4 : 1);
     const dirH = Math.atan2(v[0], v[1]);
     return {

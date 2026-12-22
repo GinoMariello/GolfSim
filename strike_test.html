@@ -1,5 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>Strike detector test</title>
-<body style="background:#111;color:#ddd;font:14px system-ui;margin:12px"><p id="s">loading…</p><pre id="o"></pre>
+<body style="background:#111;color:#ddd;font:14px system-ui;margin:12px"><button onclick="runVideos()">Test original GolfDB footage</button>
+<button onclick="__run()">Test simulated mat overlays</button>
+<p id="s">Choose a test. Requires local GolfDB clips.</p><pre id="o"></pre>
 <script>document.write(`<script src="strikedet.js?t=${Date.now()}"><\/script>`)</script>
 <script>
 // Real swing clips (GolfDB, 160x160, 30 fps, impact frame labelled) with a SIMULATED colour-changing mat painted on at impact.
@@ -12,12 +14,17 @@ const work = cv(W, H), wx = work.getContext('2d', { willReadFrequently: true });
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 async function grab(url, i0, i1) {
-  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = url; await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video ' + url)); });
+  const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; const response = await fetch(url);
+  if (!response.ok) throw new Error(url);
+  // Blob URLs support accurate seeking even on HTTP servers without byte ranges.
+  v.src = URL.createObjectURL(await response.blob()); await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video ' + url)); });
   const out = [];
   for (let i = i0; i <= i1; i++) {
     v.currentTime = (i + 0.5) / FPS; await new Promise(r => v.onseeked = r);
     wx.drawImage(v, 0, 0, W, H); out.push(new Uint8ClampedArray(wx.getImageData(0, 0, W, H).data));
   }
+  URL.revokeObjectURL(v.src);
+  if (!out.some(f => f.some((v, i) => v !== out[0][i]))) throw new Error('Frozen video: ' + url);
   return out;
 }
 
@@ -77,6 +84,30 @@ function runDet(seq, cfg) {
   return { ev, ms: performance.now() - t0, n: seq.length - 1 };
 }
 
+// Raw broadcast footage has no reactive mat. Test for spurious mat
+// readings, without using impact labels to choose frames or place a mark.
+async function runVideos() {
+  const status = document.getElementById('s'), out = document.getElementById('o');
+  out.textContent = '';
+  try {
+    const labels = await (await fetch('golfdb/labels.json')).json();
+    let hits = 0, motion = 0, n = 0;
+    for (const clip of labels) {
+      status.textContent = 'Reading clip ' + (n+1) + '/' + labels.length;
+      const frames = await grab('golfdb/h264/' + clip.file, 0, clip.frames - 1);
+      const { ev } = runDet(frames);
+      const strikes = ev.filter(e => e.type === 'strike');
+      if (strikes.length) hits++;
+      if (ev.some(e => e.type === 'swing')) motion++;
+      n++;
+      out.textContent += clip.file + ' ' + clip.view + ' ' + clip.club + ' · ' +
+        (ev.map(e => e.type + '@' + e.i).join(' ') || 'quiet') + '\n';
+    }
+    status.textContent = n + ' original videos · motion in ' + motion + ' · apparent mat strikes in ' + hits + ' (no reactive mat)';
+  } catch (e) { status.textContent = 'Video test failed: ' + e.message; }
+}
+if (location.search === '?raw') runVideos();
+window.addEventListener('load', () => { if (location.search === '?overlay') __run(); });
 window.__clips = null;
 window.__run = async (cfg = {}, max = 99) => {
   const labels = await (await fetch('golfdb/labels.json')).json(), rows = [], t00 = performance.now();

@@ -1,0 +1,22 @@
+source,test,expected,prediction,result
+Callawax-4-II.jpg,Library,4 Iron,,no read
+Callawax-8-II.jpg,Library,8 Iron,,no read
+Callawax-4-III.jpg,Library,4 Iron,,no read
+Callawax-8-III.jpg,Library,8 Iron,,no read
+Vokey-SM6.jpg,Library,GW,,no read
+Vokey-TourProto.jpg,Library,,,no read
+Callaway-4.jpg,Camera center,4 Iron,,no read
+Callaway-8.jpg,Camera center,8 Iron,,no read
+Callawax-4-II.jpg,Camera center,4 Iron,,no read
+Callawax-8-II.jpg,Camera center,8 Iron,,no read
+Callawax-4-III.jpg,Camera center,4 Iron,,no read
+Callawax-8-III.jpg,Camera center,8 Iron,,no read
+Vokey-SM6.jpg,Camera center,GW,,no read
+Vokey-TourProto.jpg,Camera center,,,no read
+Callawax-4-III.jpg,Manually aligned stamp,4 Iron,4 Iron,correct
+Callawax-8-III.jpg,Manually aligned stamp,8 Iron,8 Iron,correct
+Vokey-SM6.jpg,Manually aligned stamp,GW,GW,correct
+Callaway-4.jpg,Enrolled view transformed,4 Iron,4 Iron,correct
+Callaway-4.jpg,Enrolled view transformed,4 Iron,4 Iron,correct
+Callaway-8.jpg,Enrolled view transformed,8 Iron,8 Iron,correct
+Callaway-8.jpg,Enrolled view transformed,8 Iron,8 Iron,correct

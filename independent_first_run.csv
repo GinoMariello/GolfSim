@@ -1,0 +1,641 @@
+set,id,view,expected,previous,updated
+fresh30,0,center,4 Iron,,
+fresh30,0,left,4 Iron,,4 Iron
+fresh30,0,right,4 Iron,,4 Iron
+fresh30,1,center,4 Iron,,
+fresh30,1,left,4 Iron,,
+fresh30,1,right,4 Iron,,
+fresh30,2,center,4 Iron,,
+fresh30,2,left,4 Iron,,
+fresh30,2,right,4 Iron,,
+fresh30,3,center,4 Iron,,
+fresh30,3,left,4 Iron,4 Iron,4 Iron
+fresh30,3,right,4 Iron,4 Iron,4 Iron
+fresh30,4,center,4 Iron,,
+fresh30,4,left,4 Iron,4 Iron,4 Iron
+fresh30,4,right,4 Iron,4 Iron,4 Iron
+fresh30,5,center,4 Iron,,
+fresh30,5,left,4 Iron,4 Iron,4 Iron
+fresh30,5,right,4 Iron,4 Iron,4 Iron
+fresh30,6,center,4 Iron,,
+fresh30,6,left,4 Iron,,4 Iron
+fresh30,6,right,4 Iron,4 Iron,4 Iron
+fresh30,7,center,4 Iron,,
+fresh30,7,left,4 Iron,,4 Iron
+fresh30,7,right,4 Iron,,4 Iron
+fresh30,8,center,4 Iron,,
+fresh30,8,left,4 Iron,,
+fresh30,8,right,4 Iron,4 Iron,4 Iron
+fresh30,9,center,4 Iron,,
+fresh30,9,left,4 Iron,,
+fresh30,9,right,4 Iron,,
+fresh30,10,center,4 Iron,,
+fresh30,10,left,4 Iron,,
+fresh30,10,right,4 Iron,,
+fresh30,11,center,4 Iron,,
+fresh30,11,left,4 Iron,,4 Iron
+fresh30,11,right,4 Iron,,4 Iron
+fresh30,12,center,4 Iron,,
+fresh30,12,left,4 Iron,4 Iron,4 Iron
+fresh30,12,right,4 Iron,4 Iron,4 Iron
+fresh30,13,center,4 Iron,,
+fresh30,13,left,4 Iron,,
+fresh30,13,right,4 Iron,,
+fresh30,14,center,4 Iron,,
+fresh30,14,left,4 Iron,,
+fresh30,14,right,4 Iron,,7 Iron
+fresh30,15,center,4 Iron,,
+fresh30,16,center,4 Iron,,
+fresh30,16,left,4 Iron,,
+fresh30,16,right,4 Iron,,4 Iron
+fresh30,17,center,4 Iron,,
+fresh30,17,left,4 Iron,,
+fresh30,17,right,4 Iron,,4 Iron
+fresh30,18,center,5 Iron,,
+fresh30,18,left,5 Iron,,5 Iron
+fresh30,18,right,5 Iron,,5 Iron
+fresh30,19,center,5 Iron,,
+fresh30,19,left,5 Iron,,
+fresh30,19,right,5 Iron,,5 Iron
+fresh30,20,center,5 Iron,,
+fresh30,20,left,5 Iron,,4 Iron
+fresh30,20,right,5 Iron,,
+fresh30,21,center,5 Iron,,
+fresh30,21,left,5 Iron,,
+fresh30,21,right,5 Iron,,
+fresh30,22,center,5 Iron,,
+fresh30,22,left,5 Iron,,
+fresh30,22,right,5 Iron,,
+fresh30,23,center,5 Iron,,
+fresh30,24,center,5 Iron,,
+fresh30,24,left,5 Iron,,5 Iron
+fresh30,24,right,5 Iron,5 Iron,5 Iron
+fresh30,25,center,5 Iron,,
+fresh30,25,left,5 Iron,,5 Iron
+fresh30,25,right,5 Iron,,5 Iron
+fresh30,26,center,5 Iron,,
+fresh30,26,left,5 Iron,,5 Iron
+fresh30,26,right,5 Iron,,5 Iron
+fresh30,27,center,5 Iron,,
+fresh30,27,left,5 Iron,5 Iron,5 Iron
+fresh30,27,right,5 Iron,5 Iron,5 Iron
+fresh30,28,center,5 Iron,,
+fresh30,28,left,5 Iron,,5 Iron
+fresh30,28,right,5 Iron,,5 Iron
+fresh30,29,center,5 Iron,,
+fresh30,29,left,5 Iron,,
+fresh30,29,right,5 Iron,,5 Iron
+fresh30,30,center,5 Iron,,
+fresh30,30,left,5 Iron,,
+fresh30,30,right,5 Iron,,5 Iron
+fresh30,31,center,5 Iron,,
+fresh30,31,left,5 Iron,,
+fresh30,31,right,5 Iron,,5 Iron
+fresh30,32,center,5 Iron,,
+fresh30,32,left,5 Iron,,
+fresh30,32,right,5 Iron,,5 Iron
+fresh30,33,center,5 Iron,,
+fresh30,33,left,5 Iron,,
+fresh30,33,right,5 Iron,,5 Iron
+fresh30,34,center,5 Iron,,
+fresh30,34,left,5 Iron,,
+fresh30,34,right,5 Iron,,
+fresh30,35,center,5 Iron,,
+fresh30,35,left,5 Iron,,
+fresh30,35,right,5 Iron,,
+fresh30,36,center,6 Iron,,
+fresh30,36,left,6 Iron,,9 Iron
+fresh30,36,right,6 Iron,,
+fresh30,37,center,6 Iron,,
+fresh30,37,left,6 Iron,,
+fresh30,37,right,6 Iron,,
+fresh30,38,center,6 Iron,,
+fresh30,38,left,6 Iron,,
+fresh30,38,right,6 Iron,,6 Iron
+fresh30,39,center,6 Iron,,
+fresh30,39,left,6 Iron,,
+fresh30,39,right,6 Iron,,
+fresh30,40,center,6 Iron,,
+fresh30,40,left,6 Iron,,6 Iron
+fresh30,40,right,6 Iron,,
+fresh30,41,center,6 Iron,,
+fresh30,41,left,6 Iron,6 Iron,6 Iron
+fresh30,41,right,6 Iron,,
+fresh30,42,center,6 Iron,,
+fresh30,42,left,6 Iron,,6 Iron
+fresh30,42,right,6 Iron,,
+fresh30,43,center,6 Iron,,
+fresh30,43,left,6 Iron,6 Iron,6 Iron
+fresh30,43,right,6 Iron,6 Iron,6 Iron
+fresh30,44,center,6 Iron,,
+fresh30,44,left,6 Iron,,
+fresh30,44,right,6 Iron,,
+fresh30,45,center,6 Iron,,
+fresh30,45,left,6 Iron,,
+fresh30,45,right,6 Iron,,4 Iron
+fresh30,46,center,6 Iron,,
+fresh30,46,left,6 Iron,,
+fresh30,46,right,6 Iron,,
+fresh30,47,center,6 Iron,,
+fresh30,47,left,6 Iron,,
+fresh30,47,right,6 Iron,,
+fresh30,48,center,6 Iron,,
+fresh30,48,left,6 Iron,,
+fresh30,48,right,6 Iron,,
+fresh30,49,center,6 Iron,,
+fresh30,49,left,6 Iron,,
+fresh30,49,right,6 Iron,,
+fresh30,50,center,6 Iron,,
+fresh30,50,left,6 Iron,,
+fresh30,50,right,6 Iron,,
+fresh30,51,center,6 Iron,,
+fresh30,51,left,6 Iron,,5 Iron
+fresh30,51,right,6 Iron,,
+fresh30,52,center,6 Iron,,
+fresh30,52,left,6 Iron,6 Iron,6 Iron
+fresh30,52,right,6 Iron,,
+fresh30,53,center,6 Iron,,
+fresh30,53,left,6 Iron,,
+fresh30,53,right,6 Iron,,
+fresh30,54,center,7 Iron,,
+fresh30,54,left,7 Iron,,7 Iron
+fresh30,54,right,7 Iron,,7 Iron
+fresh30,55,center,7 Iron,,
+fresh30,55,left,7 Iron,7 Iron,7 Iron
+fresh30,55,right,7 Iron,7 Iron,7 Iron
+fresh30,56,center,7 Iron,,9 Iron
+fresh30,56,left,7 Iron,,
+fresh30,56,right,7 Iron,7 Iron,7 Iron
+fresh30,57,center,7 Iron,,
+fresh30,57,left,7 Iron,,7 Iron
+fresh30,57,right,7 Iron,7 Iron,7 Iron
+fresh30,58,center,7 Iron,,
+fresh30,58,left,7 Iron,,7 Iron
+fresh30,58,right,7 Iron,,
+fresh30,59,center,7 Iron,,
+fresh30,59,left,7 Iron,,7 Iron
+fresh30,59,right,7 Iron,,7 Iron
+fresh30,60,center,7 Iron,,
+fresh30,60,left,7 Iron,,7 Iron
+fresh30,60,right,7 Iron,,7 Iron
+fresh30,61,center,7 Iron,,
+fresh30,61,left,7 Iron,,7 Iron
+fresh30,61,right,7 Iron,,4 Iron
+fresh30,62,center,7 Iron,,
+fresh30,62,left,7 Iron,7 Iron,7 Iron
+fresh30,62,right,7 Iron,,7 Iron
+fresh30,63,center,7 Iron,,
+fresh30,63,left,7 Iron,7 Iron,7 Iron
+fresh30,63,right,7 Iron,,7 Iron
+fresh30,64,center,7 Iron,,
+fresh30,64,left,7 Iron,,7 Iron
+fresh30,64,right,7 Iron,,
+fresh30,65,center,7 Iron,,
+fresh30,65,left,7 Iron,,
+fresh30,65,right,7 Iron,,
+fresh30,66,center,7 Iron,,
+fresh30,66,left,7 Iron,,7 Iron
+fresh30,66,right,7 Iron,,
+fresh30,67,center,7 Iron,,
+fresh30,67,left,7 Iron,,
+fresh30,67,right,7 Iron,,
+fresh30,68,center,7 Iron,,
+fresh30,68,left,7 Iron,7 Iron,7 Iron
+fresh30,68,right,7 Iron,,
+fresh30,69,center,7 Iron,,
+fresh30,69,left,7 Iron,,
+fresh30,69,right,7 Iron,,4 Iron
+fresh30,70,center,7 Iron,,
+fresh30,70,left,7 Iron,,7 Iron
+fresh30,70,right,7 Iron,,7 Iron
+fresh30,71,center,7 Iron,,
+fresh30,71,left,7 Iron,,
+fresh30,71,right,7 Iron,,
+fresh30,72,center,8 Iron,,
+fresh30,72,left,8 Iron,,8 Iron
+fresh30,72,right,8 Iron,,8 Iron
+fresh30,73,center,8 Iron,,
+fresh30,73,left,8 Iron,,9 Iron
+fresh30,73,right,8 Iron,,
+fresh30,74,center,8 Iron,,
+fresh30,74,left,8 Iron,,4 Iron
+fresh30,74,right,8 Iron,,
+fresh30,75,center,8 Iron,,
+fresh30,75,left,8 Iron,,8 Iron
+fresh30,75,right,8 Iron,,8 Iron
+fresh30,76,center,8 Iron,,
+fresh30,76,left,8 Iron,,8 Iron
+fresh30,76,right,8 Iron,,8 Iron
+fresh30,77,center,8 Iron,,
+fresh30,77,left,8 Iron,,
+fresh30,77,right,8 Iron,,
+fresh30,78,center,8 Iron,,
+fresh30,78,left,8 Iron,,8 Iron
+fresh30,78,right,8 Iron,,
+fresh30,79,center,8 Iron,,
+fresh30,79,left,8 Iron,,9 Iron
+fresh30,79,right,8 Iron,,9 Iron
+fresh30,80,center,8 Iron,,
+fresh30,80,left,8 Iron,8 Iron,8 Iron
+fresh30,80,right,8 Iron,8 Iron,8 Iron
+fresh30,81,center,8 Iron,,
+fresh30,81,left,8 Iron,,
+fresh30,81,right,8 Iron,,
+fresh30,82,center,8 Iron,,
+fresh30,82,left,8 Iron,,
+fresh30,82,right,8 Iron,,
+fresh30,83,center,8 Iron,,
+fresh30,83,left,8 Iron,,4 Iron
+fresh30,83,right,8 Iron,,
+fresh30,84,center,8 Iron,,
+fresh30,84,left,8 Iron,,
+fresh30,84,right,8 Iron,,
+fresh30,85,center,8 Iron,,
+fresh30,85,left,8 Iron,8 Iron,8 Iron
+fresh30,85,right,8 Iron,,
+fresh30,86,center,8 Iron,,
+fresh30,86,left,8 Iron,,
+fresh30,86,right,8 Iron,,4 Iron
+fresh30,87,center,8 Iron,,
+fresh30,87,left,8 Iron,9 Iron,8 Iron
+fresh30,87,right,8 Iron,9 Iron,8 Iron
+fresh30,88,center,8 Iron,,
+fresh30,88,left,8 Iron,,
+fresh30,88,right,8 Iron,,
+fresh30,89,center,8 Iron,,
+fresh30,89,left,8 Iron,,8 Iron
+fresh30,89,right,8 Iron,,8 Iron
+fresh30,90,center,9 Iron,,
+fresh30,90,left,9 Iron,,
+fresh30,90,right,9 Iron,,
+fresh30,91,center,9 Iron,,
+fresh30,91,left,9 Iron,,
+fresh30,91,right,9 Iron,,9 Iron
+fresh30,92,center,9 Iron,,
+fresh30,92,left,9 Iron,9 Iron,9 Iron
+fresh30,92,right,9 Iron,,
+fresh30,93,center,9 Iron,,
+fresh30,93,left,9 Iron,9 Iron,9 Iron
+fresh30,93,right,9 Iron,,
+fresh30,94,center,9 Iron,,
+fresh30,94,left,9 Iron,9 Iron,9 Iron
+fresh30,94,right,9 Iron,9 Iron,9 Iron
+fresh30,95,center,9 Iron,,
+fresh30,95,left,9 Iron,,
+fresh30,95,right,9 Iron,,
+fresh30,96,center,9 Iron,,
+fresh30,96,left,9 Iron,9 Iron,9 Iron
+fresh30,96,right,9 Iron,9 Iron,9 Iron
+fresh30,97,center,9 Iron,,
+fresh30,97,left,9 Iron,9 Iron,9 Iron
+fresh30,97,right,9 Iron,,9 Iron
+fresh30,98,center,9 Iron,,
+fresh30,98,left,9 Iron,9 Iron,9 Iron
+fresh30,98,right,9 Iron,9 Iron,9 Iron
+fresh30,99,center,9 Iron,,
+fresh30,99,left,9 Iron,,9 Iron
+fresh30,99,right,9 Iron,,9 Iron
+fresh30,100,center,9 Iron,,
+fresh30,100,left,9 Iron,9 Iron,9 Iron
+fresh30,100,right,9 Iron,,9 Iron
+fresh30,101,center,9 Iron,,
+fresh30,101,left,9 Iron,9 Iron,9 Iron
+fresh30,101,right,9 Iron,,
+fresh30,102,center,9 Iron,,
+fresh30,102,left,9 Iron,9 Iron,9 Iron
+fresh30,102,right,9 Iron,,9 Iron
+fresh30,103,center,9 Iron,,
+fresh30,103,left,9 Iron,9 Iron,9 Iron
+fresh30,103,right,9 Iron,,9 Iron
+fresh30,104,center,9 Iron,,
+fresh30,104,left,9 Iron,,
+fresh30,104,right,9 Iron,,5 Iron
+fresh30,105,center,9 Iron,,
+fresh30,105,left,9 Iron,6 Iron,4 Iron
+fresh30,105,right,9 Iron,,
+fresh30,106,center,9 Iron,,
+fresh30,106,left,9 Iron,,
+fresh30,106,right,9 Iron,6 Iron,5 Iron
+fresh30,107,center,9 Iron,,
+fresh30,107,left,9 Iron,,
+fresh30,107,right,9 Iron,,5 Iron
+fresh15,0,center,4 Iron,,
+fresh15,0,left,4 Iron,,4 Iron
+fresh15,0,right,4 Iron,,4 Iron
+fresh15,1,center,4 Iron,,
+fresh15,1,left,4 Iron,,
+fresh15,1,right,4 Iron,,
+fresh15,2,center,4 Iron,,
+fresh15,2,left,4 Iron,,
+fresh15,2,right,4 Iron,,
+fresh15,3,center,4 Iron,,
+fresh15,3,left,4 Iron,4 Iron,4 Iron
+fresh15,3,right,4 Iron,4 Iron,4 Iron
+fresh15,4,center,4 Iron,,
+fresh15,4,left,4 Iron,4 Iron,4 Iron
+fresh15,4,right,4 Iron,4 Iron,4 Iron
+fresh15,5,center,4 Iron,,
+fresh15,5,left,4 Iron,4 Iron,4 Iron
+fresh15,5,right,4 Iron,4 Iron,4 Iron
+fresh15,6,center,4 Iron,,
+fresh15,6,left,4 Iron,4 Iron,4 Iron
+fresh15,6,right,4 Iron,4 Iron,4 Iron
+fresh15,7,center,4 Iron,,
+fresh15,7,left,4 Iron,4 Iron,4 Iron
+fresh15,7,right,4 Iron,4 Iron,4 Iron
+fresh15,8,center,4 Iron,,
+fresh15,8,left,4 Iron,,
+fresh15,8,right,4 Iron,4 Iron,4 Iron
+fresh15,9,center,4 Iron,,
+fresh15,9,left,4 Iron,,
+fresh15,9,right,4 Iron,,
+fresh15,10,center,4 Iron,,
+fresh15,10,left,4 Iron,,
+fresh15,10,right,4 Iron,,
+fresh15,11,center,4 Iron,,
+fresh15,11,left,4 Iron,4 Iron,4 Iron
+fresh15,11,right,4 Iron,4 Iron,4 Iron
+fresh15,12,center,4 Iron,,
+fresh15,12,left,4 Iron,4 Iron,4 Iron
+fresh15,12,right,4 Iron,4 Iron,4 Iron
+fresh15,13,center,4 Iron,,
+fresh15,13,left,4 Iron,,6 Iron
+fresh15,13,right,4 Iron,,
+fresh15,14,center,4 Iron,,
+fresh15,14,left,4 Iron,,
+fresh15,14,right,4 Iron,,
+fresh15,15,center,4 Iron,,
+fresh15,16,center,4 Iron,,
+fresh15,16,left,4 Iron,,4 Iron
+fresh15,16,right,4 Iron,4 Iron,4 Iron
+fresh15,17,center,4 Iron,,
+fresh15,17,left,4 Iron,,
+fresh15,17,right,4 Iron,,
+fresh15,18,center,5 Iron,,
+fresh15,18,left,5 Iron,,5 Iron
+fresh15,18,right,5 Iron,SW,SW
+fresh15,19,center,5 Iron,,
+fresh15,19,left,5 Iron,,
+fresh15,19,right,5 Iron,SW,SW
+fresh15,20,center,5 Iron,,
+fresh15,20,left,5 Iron,,
+fresh15,20,right,5 Iron,,
+fresh15,21,center,5 Iron,,
+fresh15,21,left,5 Iron,,
+fresh15,21,right,5 Iron,,
+fresh15,22,center,5 Iron,,
+fresh15,22,left,5 Iron,,
+fresh15,22,right,5 Iron,,
+fresh15,23,center,5 Iron,,
+fresh15,24,center,5 Iron,,
+fresh15,24,left,5 Iron,5 Iron,5 Iron
+fresh15,24,right,5 Iron,5 Iron,5 Iron
+fresh15,25,center,5 Iron,,
+fresh15,25,left,5 Iron,,5 Iron
+fresh15,25,right,5 Iron,SW,SW
+fresh15,26,center,5 Iron,,
+fresh15,26,left,5 Iron,,5 Iron
+fresh15,26,right,5 Iron,,5 Iron
+fresh15,27,center,5 Iron,,
+fresh15,27,left,5 Iron,,5 Iron
+fresh15,27,right,5 Iron,5 Iron,5 Iron
+fresh15,28,center,5 Iron,,
+fresh15,28,left,5 Iron,,5 Iron
+fresh15,28,right,5 Iron,,5 Iron
+fresh15,29,center,5 Iron,,
+fresh15,29,left,5 Iron,,5 Iron
+fresh15,29,right,5 Iron,,
+fresh15,30,center,5 Iron,,
+fresh15,30,left,5 Iron,,
+fresh15,30,right,5 Iron,,
+fresh15,31,center,5 Iron,,
+fresh15,31,left,5 Iron,,5 Iron
+fresh15,31,right,5 Iron,SW,SW
+fresh15,32,center,5 Iron,,
+fresh15,32,left,5 Iron,,5 Iron
+fresh15,32,right,5 Iron,,
+fresh15,33,center,5 Iron,,
+fresh15,33,left,5 Iron,,5 Iron
+fresh15,33,right,5 Iron,SW,SW
+fresh15,34,center,5 Iron,,
+fresh15,34,left,5 Iron,,
+fresh15,34,right,5 Iron,,
+fresh15,35,center,5 Iron,,
+fresh15,35,left,5 Iron,,
+fresh15,35,right,5 Iron,,
+fresh15,36,center,6 Iron,,
+fresh15,36,left,6 Iron,,
+fresh15,36,right,6 Iron,,
+fresh15,37,center,6 Iron,,
+fresh15,37,left,6 Iron,,
+fresh15,37,right,6 Iron,,
+fresh15,38,center,6 Iron,,
+fresh15,38,left,6 Iron,,
+fresh15,38,right,6 Iron,,
+fresh15,39,center,6 Iron,,
+fresh15,39,left,6 Iron,,6 Iron
+fresh15,39,right,6 Iron,,
+fresh15,40,center,6 Iron,,
+fresh15,40,left,6 Iron,,6 Iron
+fresh15,40,right,6 Iron,,6 Iron
+fresh15,41,center,6 Iron,,
+fresh15,41,left,6 Iron,,6 Iron
+fresh15,41,right,6 Iron,,
+fresh15,42,center,6 Iron,,
+fresh15,42,left,6 Iron,,
+fresh15,42,right,6 Iron,,
+fresh15,43,center,6 Iron,,
+fresh15,43,left,6 Iron,,6 Iron
+fresh15,43,right,6 Iron,,
+fresh15,44,center,6 Iron,,
+fresh15,44,left,6 Iron,,
+fresh15,44,right,6 Iron,,
+fresh15,45,center,6 Iron,,
+fresh15,45,left,6 Iron,,
+fresh15,45,right,6 Iron,,4 Iron
+fresh15,46,center,6 Iron,,
+fresh15,46,left,6 Iron,,5 Iron
+fresh15,46,right,6 Iron,,
+fresh15,47,center,6 Iron,,
+fresh15,47,left,6 Iron,,
+fresh15,47,right,6 Iron,,
+fresh15,48,center,6 Iron,,
+fresh15,48,left,6 Iron,,
+fresh15,48,right,6 Iron,,
+fresh15,49,center,6 Iron,,
+fresh15,49,left,6 Iron,,
+fresh15,49,right,6 Iron,,
+fresh15,50,center,6 Iron,,
+fresh15,50,left,6 Iron,,
+fresh15,50,right,6 Iron,,
+fresh15,51,center,6 Iron,,
+fresh15,51,left,6 Iron,,
+fresh15,51,right,6 Iron,,5 Iron
+fresh15,52,center,6 Iron,,
+fresh15,52,left,6 Iron,,6 Iron
+fresh15,52,right,6 Iron,,6 Iron
+fresh15,53,center,6 Iron,,
+fresh15,53,left,6 Iron,,
+fresh15,53,right,6 Iron,,
+fresh15,54,center,7 Iron,,
+fresh15,54,left,7 Iron,,7 Iron
+fresh15,54,right,7 Iron,7 Iron,7 Iron
+fresh15,55,center,7 Iron,,
+fresh15,55,left,7 Iron,,7 Iron
+fresh15,55,right,7 Iron,7 Iron,7 Iron
+fresh15,56,center,7 Iron,,9 Iron
+fresh15,56,left,7 Iron,7 Iron,7 Iron
+fresh15,56,right,7 Iron,7 Iron,7 Iron
+fresh15,57,center,7 Iron,,
+fresh15,57,left,7 Iron,,
+fresh15,57,right,7 Iron,,
+fresh15,58,center,7 Iron,,
+fresh15,58,left,7 Iron,,
+fresh15,58,right,7 Iron,,7 Iron
+fresh15,59,center,7 Iron,,
+fresh15,59,left,7 Iron,7 Iron,7 Iron
+fresh15,59,right,7 Iron,,7 Iron
+fresh15,60,center,7 Iron,,
+fresh15,60,left,7 Iron,,7 Iron
+fresh15,60,right,7 Iron,7 Iron,7 Iron
+fresh15,61,center,7 Iron,,
+fresh15,61,left,7 Iron,,7 Iron
+fresh15,61,right,7 Iron,,7 Iron
+fresh15,62,center,7 Iron,,
+fresh15,62,left,7 Iron,7 Iron,7 Iron
+fresh15,62,right,7 Iron,7 Iron,7 Iron
+fresh15,63,center,7 Iron,,
+fresh15,63,left,7 Iron,,7 Iron
+fresh15,63,right,7 Iron,7 Iron,7 Iron
+fresh15,64,center,7 Iron,,
+fresh15,64,left,7 Iron,,7 Iron
+fresh15,64,right,7 Iron,,7 Iron
+fresh15,65,center,7 Iron,,
+fresh15,65,left,7 Iron,,
+fresh15,65,right,7 Iron,,
+fresh15,66,center,7 Iron,,
+fresh15,66,left,7 Iron,,7 Iron
+fresh15,66,right,7 Iron,,
+fresh15,67,center,7 Iron,,
+fresh15,67,left,7 Iron,,7 Iron
+fresh15,67,right,7 Iron,,7 Iron
+fresh15,68,center,7 Iron,,
+fresh15,68,left,7 Iron,,7 Iron
+fresh15,68,right,7 Iron,,
+fresh15,69,center,7 Iron,,
+fresh15,69,left,7 Iron,,
+fresh15,69,right,7 Iron,,
+fresh15,70,center,7 Iron,,
+fresh15,70,left,7 Iron,,7 Iron
+fresh15,70,right,7 Iron,,
+fresh15,71,center,7 Iron,,
+fresh15,71,left,7 Iron,,
+fresh15,71,right,7 Iron,,
+fresh15,72,center,8 Iron,,
+fresh15,72,left,8 Iron,,8 Iron
+fresh15,72,right,8 Iron,,
+fresh15,73,center,8 Iron,,
+fresh15,73,left,8 Iron,8 Iron,8 Iron
+fresh15,73,right,8 Iron,,
+fresh15,74,center,8 Iron,,
+fresh15,74,left,8 Iron,,
+fresh15,74,right,8 Iron,,4 Iron
+fresh15,75,center,8 Iron,,
+fresh15,75,left,8 Iron,,8 Iron
+fresh15,75,right,8 Iron,,8 Iron
+fresh15,76,center,8 Iron,,
+fresh15,76,left,8 Iron,,8 Iron
+fresh15,76,right,8 Iron,,
+fresh15,77,center,8 Iron,,
+fresh15,77,left,8 Iron,,
+fresh15,77,right,8 Iron,,
+fresh15,78,center,8 Iron,,
+fresh15,78,left,8 Iron,,
+fresh15,78,right,8 Iron,PW,PW
+fresh15,79,center,8 Iron,,
+fresh15,79,left,8 Iron,,
+fresh15,79,right,8 Iron,,9 Iron
+fresh15,80,center,8 Iron,,
+fresh15,80,left,8 Iron,8 Iron,8 Iron
+fresh15,80,right,8 Iron,8 Iron,8 Iron
+fresh15,81,center,8 Iron,,
+fresh15,81,left,8 Iron,,
+fresh15,81,right,8 Iron,,8 Iron
+fresh15,82,center,8 Iron,,
+fresh15,82,left,8 Iron,,
+fresh15,82,right,8 Iron,,
+fresh15,83,center,8 Iron,,
+fresh15,83,left,8 Iron,,
+fresh15,83,right,8 Iron,,
+fresh15,84,center,8 Iron,,
+fresh15,84,left,8 Iron,,
+fresh15,84,right,8 Iron,,
+fresh15,85,center,8 Iron,,
+fresh15,85,left,8 Iron,,9 Iron
+fresh15,85,right,8 Iron,,
+fresh15,86,center,8 Iron,,
+fresh15,86,left,8 Iron,,
+fresh15,86,right,8 Iron,,
+fresh15,87,center,8 Iron,,
+fresh15,87,left,8 Iron,9 Iron,9 Iron
+fresh15,87,right,8 Iron,,
+fresh15,88,center,8 Iron,,
+fresh15,88,left,8 Iron,,
+fresh15,88,right,8 Iron,,
+fresh15,89,center,8 Iron,,
+fresh15,89,left,8 Iron,,8 Iron
+fresh15,89,right,8 Iron,,8 Iron
+fresh15,90,center,9 Iron,,
+fresh15,90,left,9 Iron,,
+fresh15,90,right,9 Iron,,
+fresh15,91,center,9 Iron,,
+fresh15,91,left,9 Iron,,
+fresh15,91,right,9 Iron,,
+fresh15,92,center,9 Iron,,
+fresh15,92,left,9 Iron,,9 Iron
+fresh15,92,right,9 Iron,,9 Iron
+fresh15,93,center,9 Iron,,
+fresh15,93,left,9 Iron,9 Iron,9 Iron
+fresh15,93,right,9 Iron,,
+fresh15,94,center,9 Iron,,
+fresh15,94,left,9 Iron,9 Iron,9 Iron
+fresh15,94,right,9 Iron,9 Iron,9 Iron
+fresh15,95,center,9 Iron,,
+fresh15,95,left,9 Iron,,
+fresh15,95,right,9 Iron,9 Iron,9 Iron
+fresh15,96,center,9 Iron,,
+fresh15,96,left,9 Iron,9 Iron,9 Iron
+fresh15,96,right,9 Iron,9 Iron,9 Iron
+fresh15,97,center,9 Iron,,
+fresh15,97,left,9 Iron,9 Iron,9 Iron
+fresh15,97,right,9 Iron,9 Iron,9 Iron
+fresh15,98,center,9 Iron,,
+fresh15,98,left,9 Iron,9 Iron,9 Iron
+fresh15,98,right,9 Iron,9 Iron,9 Iron
+fresh15,99,center,9 Iron,,
+fresh15,99,left,9 Iron,9 Iron,9 Iron
+fresh15,99,right,9 Iron,9 Iron,9 Iron
+fresh15,100,center,9 Iron,,
+fresh15,100,left,9 Iron,9 Iron,9 Iron
+fresh15,100,right,9 Iron,9 Iron,9 Iron
+fresh15,101,center,9 Iron,,
+fresh15,101,left,9 Iron,9 Iron,9 Iron
+fresh15,101,right,9 Iron,9 Iron,9 Iron
+fresh15,102,center,9 Iron,,
+fresh15,102,left,9 Iron,9 Iron,9 Iron
+fresh15,102,right,9 Iron,9 Iron,9 Iron
+fresh15,103,center,9 Iron,,
+fresh15,103,left,9 Iron,9 Iron,9 Iron
+fresh15,103,right,9 Iron,9 Iron,9 Iron
+fresh15,104,center,9 Iron,,
+fresh15,104,left,9 Iron,,
+fresh15,104,right,9 Iron,,
+fresh15,105,center,9 Iron,,
+fresh15,105,left,9 Iron,6 Iron,6 Iron
+fresh15,105,right,9 Iron,6 Iron,6 Iron
+fresh15,106,center,9 Iron,,
+fresh15,106,left,9 Iron,,
+fresh15,106,right,9 Iron,,
+fresh15,107,center,9 Iron,,
+fresh15,107,left,9 Iron,,9 Iron
+fresh15,107,right,9 Iron,,

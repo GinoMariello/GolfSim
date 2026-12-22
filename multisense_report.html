@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GolfSim | MultiSenseGolf validation</title>
+<style>
+body{margin:4vw auto;padding:0 4vw;max-width:1120px;background:#0c201c;color:#ecf6ec;font:16px/1.55 system-ui}
+small,p,th{color:#bbcec7}h1,h2{line-height:1.15}h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.04em}
+section{margin:24px 0;border-top:1px solid #3b534b;padding:20px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:8px 6px;border-bottom:1px solid #344b43;text-align:right}td:first-child,th:first-child{text-align:left}strong,a{color:#bff399}
+input,button,select{color:inherit;background:#173c32;font:inherit;border-radius:6px;border:1px solid #436454;padding:6px 10px;max-width:100%}
+button{cursor:pointer}video{width:100%;background:#071713;aspect-ratio:4/3}main{display:grid;grid-template-columns:1fr 1.3fr;gap:24px;margin-top:16px}
+.scroll{overflow:auto}.flag{color:#ffbf8b} @media(max-width:800px){main{grid-template-columns:1fr}td,th{font-size:13px}}
+</style>
+<small>GOLFSIM &nbsp; / &nbsp; VALIDATION &nbsp; / &nbsp; 7 IRON</small>
+<h1>Real swing replay</h1>
+<p id="coverage"></p>
+<p>GolfSim needs a lasting mark near the ball to register a shot. These 30 fps cameras face the golfer. The impact area is often outside the frame. Motion alone cannot establish distance. Blank estimates are missing, never zero.</p>
+<section><h2>Flight model in isolation</h2>
+<p>This diagnostic gives GolfSim the monitor’s ball speed, launch angles and spin. It predicts landing and rollout in calm air on level ground. These figures do not measure video accuracy.</p>
+<div class="scroll"><table><thead><tr><th>Yards</th><th>Pairs</th><th>Monitor mean</th><th>GolfSim mean</th><th>Bias</th><th>Mean absolute error</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p id="quality"></p></section>
+<section><h2>Inspect a recording</h2>
+<select id="filter" aria-label="Filter recordings"><option value="all">All recordings</option><option value="shots">Video shots</option><option value="flags">Flagged data</option><option value="missing">Missing carry</option></select>
+<button id="prev" aria-label="Previous recording">←</button> <select id="clip" aria-label="Recording"></select> <button id="next" aria-label="Next recording">→</button>
+<main><div><video controls muted playsinline id="video"></video><p id="detail"></p></div>
+<div class="scroll"><table><thead><tr><th>Metric</th><th>Monitor</th><th>Video only</th><th>Flight only</th></tr></thead><tbody id="values"></tbody></table><p class="flag" id="flags"></p></div></main>
+<p>Right is positive. Speeds are mph, distances are yards. Monitor launch inputs appear only in the monitor column. Camera-only speed uses the app’s club average when no phone sensor is connected.</p>
+<a href="multisense_results.csv">Per-swing CSV</a> · <a href="https://doi.org/10.7910/DVN/LCCLLW">Harvard Dataverse</a>
+</section>
+<script src="multisense_data.js"></script>
+<script>
+const el=id=>document.getElementById(id), fmt=x=>x==null?'—':x.toFixed(1);
+const mean=x=>x.reduce((a,b)=>a+b,0)/x.length;
+function line(id,values){const tr=el(id).insertRow();for(const v of values)tr.insertCell().textContent=v}
+const metrics={carry:'Carry (yd)',total:'Total (yd)',offline:'Lateral (yd)',clubSpeed:'Club (mph)',ballSpeed:'Ball (mph)',launch:'Launch (°)',startDir:'Direction (°)',face:'Face (°)',spin:'Backspin (rpm)'};
+el('coverage').textContent=records.length+' recordings · '+records.filter(r=>r.motion).length+' with motion · '+records.filter(r=>r.shots===1).length+' with a single video shot · '+records.filter(r=>r.monitor_carry!=null).length+' with monitor carry';
+for(const k of ['carry','total','offline']){
+ const rows=records.filter(r=>r['flight_error_'+k]!=null && (k!=='total'||r.monitor_total<=1000));
+ const d=rows.map(r=>r['flight_error_'+k]);
+ line('stats',[metrics[k],rows.length,fmt(mean(rows.map(r=>r['monitor_'+k]))),fmt(mean(rows.map(r=>r['flight_'+k]))),fmt(mean(d)),fmt(mean(d.map(Math.abs)))]);
+}
+const raw=records.filter(r=>r.flight_error_total!=null);
+el('quality').textContent='Total distance excludes monitor values above 1,000 yd. Including them gives a mean absolute error of '+fmt(mean(raw.map(r=>Math.abs(r.flight_error_total))))+' yd. Invalid launch angles are excluded from flight simulation. Missing values are omitted per metric.';
+let list;
+function show(){
+ const r=list[el('clip').selectedIndex];
+ el('values').replaceChildren();el('flags').textContent='';el('detail').textContent='';
+ if(!r){el('video').removeAttribute('src');el('video').load();el('detail').textContent='No matching clips.';return}
+ el('video').src='MultiSenseGolf/'+r.clip+'.mp4';
+ el('detail').textContent=r.frames+' frames · '+(r.motion?'Motion detected':'No motion event')+' · '+r.shots+' registered shots';
+ for(const [k,name] of Object.entries(metrics))line('values',[name,...['monitor','video','flight'].map(s=>fmt(r[s+'_'+k]))]);
+ el('flags').textContent=r.flags.replaceAll('_',' ');
+}
+function filter(){
+ const f=el('filter').value;
+ list=records.filter(r=>f==='all'||f==='shots'&&r.shots||f==='flags'&&r.flags||f==='missing'&&r.monitor_carry==null);
+ el('clip').replaceChildren(...list.map(r=>new Option(r.clip)));show();
+}
+el('filter').onchange=filter;el('clip').onchange=show;
+for(const [id,d] of [['prev',-1],['next',1]])el(id).onclick=()=>{if(list.length){el('clip').selectedIndex=(el('clip').selectedIndex+d+list.length)%list.length;show()}};
+filter();
+</script></html>

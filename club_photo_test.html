@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8"><title>GolfSim real photo checks</title>
+<pre id="log">Running…</pre>
+<script src="sim.js"></script><script src="clubreader.js"></script><script src="club-glyphs.js?v=1"></script><script src="sole-model.js"></script><script src="club-scan.js"></script>
+<script>
+// Ground truth and manual framing are confined to this harness. The classifier
+// receives only canvases, with no filenames, labels or club selection.
+const cases=[
+ ['Callaway-4','4 Iron'],['Callaway-8','8 Iron'],
+ ['Callawax-4-II','4 Iron'],['Callawax-8-II','8 Iron'],
+ ['Callawax-4-III','4 Iron',[263,373,56,0]],
+ ['Callawax-8-III','8 Iron',[371,528,57,0]],
+ ['Vokey-SM6','GW',[348,338,70,-90]],
+ ['Vokey-TourProto',null]
+];
+function framed(photo,[x,y,size,rotation]){
+  const c=document.createElement('canvas');c.width=360;c.height=234;
+  const ctx=c.getContext('2d');ctx.translate(180,117);ctx.rotate(rotation*Math.PI/180);
+  ctx.scale(234/size,234/size);ctx.drawImage(photo,-x,-y);
+  document.body.append(c);return c;
+}
+(async()=>{
+ const rows=[],photos=[];
+ for(const [file] of cases){
+   const im=new Image();im.src='realclubs/'+file+'.jpg';
+   await im.decode();photos.push(im);
+ }
+ const bag={};
+ for(let i=0;i<2;i++){
+   const ref=ClubScan.describe(ClubScan.capture(photos[i]));
+   if(!ref.signature)throw Error('Missing reference');
+   bag[cases[i][1]]={samples:[ref.signature]};
+ }
+ async function test(i,mode,canvas){
+   let ranks;
+   const hit=mode!=='Camera center'&&mode!=='Manually aligned stamp'?ClubScan.match(ClubScan.describe(canvas),bag,r=>ranks=r):await ClubScan.read(canvas);
+   const [file,want]=cases[i];
+   rows.push({file,mode,ranks,want,got:hit?.club||null,result:!hit?'no read':!want?'unverified':hit.club===want?'correct':'wrong'});
+   log.textContent=JSON.stringify(rows,null,2);
+ }
+ for(let i=2;i<cases.length;i++)await test(i,'Library',ClubScan.capture(photos[i]));
+ for(let i=0;i<cases.length;i++)await test(i,'Camera center',ClubScan.capture(photos[i]));
+ for(let i=0;i<cases.length;i++)if(cases[i][2])await test(i,'Manually aligned stamp',framed(photos[i],cases[i][2]));
+ // Sensitivity check only, never counted as independent photos.
+ for(let i=0;i<2;i++)for(const change of [-.12,.12]){
+   const original=ClubScan.capture(photos[i]),c=document.createElement('canvas');
+   c.width=original.width;c.height=original.height;
+   const ctx=c.getContext('2d');ctx.filter='brightness('+(1+change)+')';
+   ctx.drawImage(original,change*65,change*35,c.width,c.height);
+   await test(i,'Enrolled view transformed',c);
+ }
+ window.results=rows;
+})().catch(e=>{window.failure=String(e);log.textContent=e.stack;});
+</script>

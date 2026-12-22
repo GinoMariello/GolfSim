@@ -1,0 +1,326 @@
+split,id,mode,expected,previous,current
+test,24,center,4 Iron,,
+test,25,center,5 Iron,,
+test,26,center,6 Iron,,
+test,27,center,7 Iron,,
+test,27,guided,7 Iron,7 Iron,7 Iron
+test,28,center,8 Iron,,
+test,28,guided,8 Iron,,
+test,24,rotation -12,4 Iron,,4 Iron
+test,24,rotation -7,4 Iron,,4 Iron
+test,24,rotation 7,4 Iron,,4 Iron
+test,24,rotation 12,4 Iron,,4 Iron
+test,25,rotation -12,5 Iron,,5 Iron
+test,25,rotation -7,5 Iron,,5 Iron
+test,25,rotation 7,5 Iron,,5 Iron
+test,25,rotation 12,5 Iron,,5 Iron
+test,26,rotation -12,6 Iron,,6 Iron
+test,26,rotation -7,6 Iron,,6 Iron
+test,26,rotation 7,6 Iron,,6 Iron
+test,26,rotation 12,6 Iron,,6 Iron
+test,27,rotation -12,7 Iron,,7 Iron
+test,27,rotation -7,7 Iron,,7 Iron
+test,27,rotation 7,7 Iron,,7 Iron
+test,27,rotation 12,7 Iron,,7 Iron
+test,28,rotation -12,8 Iron,,8 Iron
+test,28,rotation -7,8 Iron,,8 Iron
+test,28,rotation 7,8 Iron,,8 Iron
+test,28,rotation 12,8 Iron,,
+test,29,rotation -12,9 Iron,,
+test,29,rotation -7,9 Iron,,9 Iron
+test,29,rotation 7,9 Iron,,
+test,29,rotation 12,9 Iron,,9 Iron
+test,29,center,9 Iron,,
+test,29,guided,9 Iron,9 Iron,9 Iron
+test,30,center,4 Iron,,
+test,31,center,5 Iron,,
+test,31,guided,5 Iron,,
+test,32,center,6 Iron,,
+test,33,center,7 Iron,,
+test,33,guided,7 Iron,,Driver
+test,34,center,8 Iron,,
+test,30,rotation -12,4 Iron,,4 Iron
+test,30,rotation -7,4 Iron,,4 Iron
+test,30,rotation 7,4 Iron,4 Iron,4 Iron
+test,30,rotation 12,4 Iron,,4 Iron
+test,31,rotation -12,5 Iron,,5 Iron
+test,31,rotation -7,5 Iron,,5 Iron
+test,31,rotation 7,5 Iron,,5 Iron
+test,31,rotation 12,5 Iron,,5 Iron
+test,32,rotation -12,6 Iron,,6 Iron
+test,32,rotation -7,6 Iron,,6 Iron
+test,32,rotation 7,6 Iron,,6 Iron
+test,32,rotation 12,6 Iron,,6 Iron
+test,33,rotation -12,7 Iron,,7 Iron
+test,33,rotation -7,7 Iron,7 Iron,7 Iron
+test,33,rotation 7,7 Iron,7 Iron,7 Iron
+test,33,rotation 12,7 Iron,,7 Iron
+test,34,rotation -12,8 Iron,,8 Iron
+test,34,rotation -7,8 Iron,8 Iron,8 Iron
+test,34,rotation 7,8 Iron,8 Iron,8 Iron
+test,34,rotation 12,8 Iron,,8 Iron
+test,35,rotation -12,9 Iron,,9 Iron
+test,35,rotation -7,9 Iron,9 Iron,9 Iron
+test,35,rotation 7,9 Iron,9 Iron,9 Iron
+test,35,rotation 12,9 Iron,,9 Iron
+test,35,center,9 Iron,,
+test,36,center,4 Iron,,
+test,37,center,5 Iron,,
+test,37,guided,5 Iron,,
+test,38,center,6 Iron,,
+test,39,center,7 Iron,,
+test,39,guided,7 Iron,,
+test,40,center,8 Iron,,
+test,36,rotation -12,4 Iron,,4 Iron
+test,36,rotation -7,4 Iron,4 Iron,4 Iron
+test,36,rotation 7,4 Iron,,4 Iron
+test,36,rotation 12,4 Iron,,4 Iron
+test,37,rotation -12,5 Iron,,
+test,37,rotation -7,5 Iron,,5 Iron
+test,37,rotation 7,5 Iron,,5 Iron
+test,37,rotation 12,5 Iron,,5 Iron
+test,38,rotation -12,6 Iron,,
+test,38,rotation -7,6 Iron,,
+test,38,rotation 7,6 Iron,,6 Iron
+test,38,rotation 12,6 Iron,,
+test,39,rotation -12,7 Iron,,7 Iron
+test,39,rotation -7,7 Iron,,7 Iron
+test,39,rotation 7,7 Iron,,7 Iron
+test,39,rotation 12,7 Iron,,7 Iron
+test,40,rotation -12,8 Iron,,8 Iron
+test,40,rotation -7,8 Iron,8 Iron,8 Iron
+test,40,rotation 7,8 Iron,8 Iron,8 Iron
+test,40,rotation 12,8 Iron,8 Iron,8 Iron
+test,41,rotation -12,9 Iron,,9 Iron
+test,41,rotation -7,9 Iron,,9 Iron
+test,41,rotation 7,9 Iron,,9 Iron
+test,41,rotation 12,9 Iron,,9 Iron
+test,41,center,9 Iron,,
+test,42,center,4 Iron,,
+test,43,center,5 Iron,,
+test,43,guided,5 Iron,,
+test,44,center,6 Iron,,
+test,45,center,7 Iron,,
+test,46,center,8 Iron,,
+test,42,rotation -12,4 Iron,,4 Iron
+test,42,rotation -7,4 Iron,,4 Iron
+test,42,rotation 7,4 Iron,,4 Iron
+test,42,rotation 12,4 Iron,,4 Iron
+test,43,rotation -12,5 Iron,,
+test,43,rotation -7,5 Iron,,5 Iron
+test,43,rotation 7,5 Iron,,5 Iron
+test,43,rotation 12,5 Iron,,
+test,44,rotation -12,6 Iron,,
+test,44,rotation -7,6 Iron,,
+test,44,rotation 7,6 Iron,,6 Iron
+test,44,rotation 12,6 Iron,,
+test,45,rotation -12,7 Iron,7 Iron,7 Iron
+test,45,rotation -7,7 Iron,7 Iron,7 Iron
+test,45,rotation 7,7 Iron,7 Iron,7 Iron
+test,45,rotation 12,7 Iron,7 Iron,7 Iron
+test,46,rotation -12,8 Iron,,8 Iron
+test,46,rotation -7,8 Iron,,8 Iron
+test,46,rotation 7,8 Iron,,8 Iron
+test,46,rotation 12,8 Iron,,8 Iron
+test,47,rotation -12,9 Iron,,9 Iron
+test,47,rotation -7,9 Iron,,9 Iron
+test,47,rotation 7,9 Iron,,9 Iron
+test,47,rotation 12,9 Iron,,9 Iron
+test,47,center,9 Iron,,
+test,48,center,4 Iron,,
+test,49,center,5 Iron,,
+test,50,center,6 Iron,,
+test,50,guided,6 Iron,,
+test,51,center,7 Iron,,
+test,52,center,8 Iron,,
+test,48,rotation -12,4 Iron,,4 Iron
+test,48,rotation -7,4 Iron,,4 Iron
+test,48,rotation 7,4 Iron,,4 Iron
+test,48,rotation 12,4 Iron,,4 Iron
+test,49,rotation -12,5 Iron,,5 Iron
+test,49,rotation -7,5 Iron,,5 Iron
+test,49,rotation 7,5 Iron,,5 Iron
+test,49,rotation 12,5 Iron,,5 Iron
+test,50,rotation -12,6 Iron,,6 Iron
+test,50,rotation -7,6 Iron,,6 Iron
+test,50,rotation 7,6 Iron,,6 Iron
+test,50,rotation 12,6 Iron,,6 Iron
+test,51,rotation -12,7 Iron,,7 Iron
+test,51,rotation -7,7 Iron,7 Iron,7 Iron
+test,51,rotation 7,7 Iron,7 Iron,7 Iron
+test,51,rotation 12,7 Iron,,7 Iron
+test,52,rotation -12,8 Iron,,8 Iron
+test,52,rotation -7,8 Iron,,8 Iron
+test,52,rotation 7,8 Iron,8 Iron,8 Iron
+test,52,rotation 12,8 Iron,,8 Iron
+test,53,rotation -12,9 Iron,,9 Iron
+test,53,rotation -7,9 Iron,,9 Iron
+test,53,rotation 7,9 Iron,,9 Iron
+test,53,rotation 12,9 Iron,,9 Iron
+test,53,center,9 Iron,,
+test,54,center,4 Iron,,
+test,55,center,5 Iron,,
+test,56,center,6 Iron,,
+test,56,guided,6 Iron,,
+test,57,center,7 Iron,,
+test,58,center,8 Iron,,
+test,54,rotation -12,4 Iron,,4 Iron
+test,54,rotation -7,4 Iron,,4 Iron
+test,54,rotation 7,4 Iron,,4 Iron
+test,54,rotation 12,4 Iron,,4 Iron
+test,55,rotation -12,5 Iron,,5 Iron
+test,55,rotation -7,5 Iron,,5 Iron
+test,55,rotation 7,5 Iron,,5 Iron
+test,55,rotation 12,5 Iron,,5 Iron
+test,56,rotation -12,6 Iron,,6 Iron
+test,56,rotation -7,6 Iron,,6 Iron
+test,56,rotation 7,6 Iron,,6 Iron
+test,56,rotation 12,6 Iron,,6 Iron
+test,57,rotation -12,7 Iron,,7 Iron
+test,57,rotation -7,7 Iron,7 Iron,7 Iron
+test,57,rotation 7,7 Iron,7 Iron,7 Iron
+test,57,rotation 12,7 Iron,,7 Iron
+test,58,rotation -12,8 Iron,,
+test,58,rotation -7,8 Iron,,8 Iron
+test,58,rotation 7,8 Iron,,8 Iron
+test,58,rotation 12,8 Iron,,8 Iron
+test,59,rotation -12,9 Iron,,
+test,59,rotation -7,9 Iron,,9 Iron
+test,59,rotation 7,9 Iron,,9 Iron
+test,59,rotation 12,9 Iron,,9 Iron
+test,59,center,9 Iron,,
+dev,0,center,4 Iron,,
+dev,1,center,5 Iron,,
+dev,2,center,6 Iron,,
+dev,3,center,7 Iron,,
+dev,3,guided,7 Iron,Driver,
+dev,4,center,8 Iron,,
+dev,4,guided,8 Iron,8 Iron,8 Iron
+dev,0,rotation -12,4 Iron,,4 Iron
+dev,0,rotation -7,4 Iron,,4 Iron
+dev,0,rotation 7,4 Iron,,4 Iron
+dev,0,rotation 12,4 Iron,,4 Iron
+dev,1,rotation -12,5 Iron,,5 Iron
+dev,1,rotation -7,5 Iron,,5 Iron
+dev,1,rotation 7,5 Iron,,5 Iron
+dev,1,rotation 12,5 Iron,,5 Iron
+dev,2,rotation -12,6 Iron,,
+dev,2,rotation -7,6 Iron,,6 Iron
+dev,2,rotation 7,6 Iron,,6 Iron
+dev,2,rotation 12,6 Iron,,
+dev,3,rotation -12,7 Iron,,
+dev,3,rotation -7,7 Iron,,7 Iron
+dev,3,rotation 7,7 Iron,,7 Iron
+dev,3,rotation 12,7 Iron,,
+dev,4,rotation -12,8 Iron,,8 Iron
+dev,4,rotation -7,8 Iron,,8 Iron
+dev,4,rotation 7,8 Iron,,8 Iron
+dev,4,rotation 12,8 Iron,,8 Iron
+dev,5,rotation -12,9 Iron,,9 Iron
+dev,5,rotation -7,9 Iron,,9 Iron
+dev,5,rotation 7,9 Iron,,9 Iron
+dev,5,rotation 12,9 Iron,,9 Iron
+dev,5,center,9 Iron,,
+dev,6,center,4 Iron,,
+dev,7,center,5 Iron,,
+dev,7,guided,5 Iron,SW,5 Iron
+dev,8,center,6 Iron,,
+dev,8,guided,6 Iron,6 Iron,6 Iron
+dev,9,center,7 Iron,,
+dev,9,guided,7 Iron,,
+dev,10,center,8 Iron,,
+dev,6,rotation -12,4 Iron,,4 Iron
+dev,6,rotation -7,4 Iron,4 Iron,4 Iron
+dev,6,rotation 7,4 Iron,4 Iron,4 Iron
+dev,6,rotation 12,4 Iron,,4 Iron
+dev,7,rotation -12,5 Iron,,5 Iron
+dev,7,rotation -7,5 Iron,,5 Iron
+dev,7,rotation 7,5 Iron,,5 Iron
+dev,7,rotation 12,5 Iron,,5 Iron
+dev,8,rotation -12,6 Iron,,6 Iron
+dev,8,rotation -7,6 Iron,,6 Iron
+dev,8,rotation 7,6 Iron,,
+dev,8,rotation 12,6 Iron,,6 Iron
+dev,9,rotation -12,7 Iron,,7 Iron
+dev,9,rotation -7,7 Iron,,7 Iron
+dev,9,rotation 7,7 Iron,,7 Iron
+dev,9,rotation 12,7 Iron,,7 Iron
+dev,10,rotation -12,8 Iron,,8 Iron
+dev,10,rotation -7,8 Iron,8 Iron,8 Iron
+dev,10,rotation 7,8 Iron,8 Iron,8 Iron
+dev,10,rotation 12,8 Iron,,8 Iron
+dev,11,rotation -12,9 Iron,,9 Iron
+dev,11,rotation -7,9 Iron,,9 Iron
+dev,11,rotation 7,9 Iron,,9 Iron
+dev,11,rotation 12,9 Iron,,9 Iron
+dev,11,center,9 Iron,,
+dev,11,guided,9 Iron,9 Iron,9 Iron
+dev,12,center,4 Iron,,
+dev,12,guided,4 Iron,,
+dev,13,center,5 Iron,,
+dev,13,guided,5 Iron,,
+dev,14,center,6 Iron,,
+dev,14,guided,6 Iron,6 Iron,6 Iron
+dev,15,center,7 Iron,,
+dev,16,center,8 Iron,,
+dev,12,rotation -12,4 Iron,,
+dev,12,rotation -7,4 Iron,,4 Iron
+dev,12,rotation 7,4 Iron,,4 Iron
+dev,12,rotation 12,4 Iron,,
+dev,13,rotation -12,5 Iron,,5 Iron
+dev,13,rotation -7,5 Iron,,5 Iron
+dev,13,rotation 7,5 Iron,,5 Iron
+dev,13,rotation 12,5 Iron,,5 Iron
+dev,14,rotation -12,6 Iron,,6 Iron
+dev,14,rotation -7,6 Iron,,6 Iron
+dev,14,rotation 7,6 Iron,,6 Iron
+dev,14,rotation 12,6 Iron,,6 Iron
+dev,15,rotation -12,7 Iron,,7 Iron
+dev,15,rotation -7,7 Iron,,7 Iron
+dev,15,rotation 7,7 Iron,,7 Iron
+dev,15,rotation 12,7 Iron,,7 Iron
+dev,16,rotation -12,8 Iron,,8 Iron
+dev,16,rotation -7,8 Iron,8 Iron,8 Iron
+dev,16,rotation 7,8 Iron,8 Iron,8 Iron
+dev,16,rotation 12,8 Iron,8 Iron,8 Iron
+dev,17,rotation -12,9 Iron,,
+dev,17,rotation -7,9 Iron,,9 Iron
+dev,17,rotation 7,9 Iron,,9 Iron
+dev,17,rotation 12,9 Iron,,
+dev,17,center,9 Iron,,
+dev,17,guided,9 Iron,9 Iron,9 Iron
+dev,18,center,4 Iron,,
+dev,18,guided,4 Iron,4 Iron,4 Iron
+dev,19,center,5 Iron,,
+dev,20,center,6 Iron,,
+dev,20,guided,6 Iron,,
+dev,21,center,7 Iron,,
+dev,21,guided,7 Iron,,
+dev,22,center,8 Iron,,
+dev,22,guided,8 Iron,,
+dev,18,rotation -12,4 Iron,,4 Iron
+dev,18,rotation -7,4 Iron,,4 Iron
+dev,18,rotation 7,4 Iron,,4 Iron
+dev,18,rotation 12,4 Iron,,4 Iron
+dev,19,rotation -12,5 Iron,,
+dev,19,rotation -7,5 Iron,,5 Iron
+dev,19,rotation 7,5 Iron,,5 Iron
+dev,19,rotation 12,5 Iron,,
+dev,20,rotation -12,6 Iron,,
+dev,20,rotation -7,6 Iron,,6 Iron
+dev,20,rotation 7,6 Iron,,
+dev,20,rotation 12,6 Iron,,6 Iron
+dev,21,rotation -12,7 Iron,,7 Iron
+dev,21,rotation -7,7 Iron,,7 Iron
+dev,21,rotation 7,7 Iron,,7 Iron
+dev,21,rotation 12,7 Iron,,7 Iron
+dev,22,rotation -12,8 Iron,,
+dev,22,rotation -7,8 Iron,,8 Iron
+dev,22,rotation 7,8 Iron,,8 Iron
+dev,22,rotation 12,8 Iron,,8 Iron
+dev,23,rotation -12,9 Iron,,9 Iron
+dev,23,rotation -7,9 Iron,,9 Iron
+dev,23,rotation 7,9 Iron,,9 Iron
+dev,23,rotation 12,9 Iron,,9 Iron
+dev,23,center,9 Iron,,
+dev,23,guided,9 Iron,,9 Iron

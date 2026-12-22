@@ -3,3 +3,9 @@
 # GolfDB clips/labels: research-only data, private testing only (see README)
 golfdb/*
 !golfdb/CREDITS.txt
+
+# Local MultiSenseGolf recordings and reference data
+MultiSenseGolf/
+.club-eval/
+multisense_data.js
+multisense_results.csv

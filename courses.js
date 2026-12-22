@@ -236,12 +236,11 @@ const Courses = (() => {
   // Shared end of a stroke: penalties, bookkeeping, message.
   function finish(st, from, rest, pts, holed) {
     const h = st.h;
-    st.strokes++;
     let lie = lieAt(h, rest), note = '';
+    const penalty = lie === 'ob' || lie === 'water' ? 1 : 0;
     if (lie === 'ob') {                                                               // stroke and distance: replay from where it was hit
-      st.strokes++; rest = from.slice(); lie = st.lie; note = 'Out of bounds, stroke and distance. ';
+      rest = from.slice(); lie = st.lie; note = 'Out of bounds, stroke and distance. ';
     } else if (lie === 'water') {                                                     // penalty drop beside the hazard
-      st.strokes++;
       const loc = toLocal(h, rest), w = h.water.find(([a, o, hl, hw]) => Math.abs(loc.along - a) < hl && Math.abs(loc.off - o) < hw);
       const side = Math.sign(loc.off - w[1]) || 1;
       rest = loc.along > w[0] + w[2] - 10 || Math.abs(w[1]) < 5 && w[3] > 30
@@ -249,7 +248,8 @@ const Courses = (() => {
         : fromLocal(h, loc.along, w[1] + side * (w[3] + 3));
       lie = lieAt(h, rest); note = 'Water, penalty stroke. ';
     }
-    st.shots.push({ from, pts, rest });
+    st.shots.push({ from, pts, rest, penalty, holed });
+    st.strokes = st.shots.reduce((sum, shot) => sum + 1 + shot.penalty, 0);
     st.ball = rest; st.lie = lie;
     if (holed) { st.done = true; return note + 'In the hole!'; }
     if (st.strokes >= h.par + 5) { st.done = true; return note + 'Picked up.'; }
@@ -259,6 +259,7 @@ const Courses = (() => {
 
   // flight: Sim.fly result flown with shotGround(st, aimDeg). aimDeg: 0 = straight up the world y axis, + = right.
   function applyShot(st, flight, aimDeg) {
+    if (st.done) return 'Hole complete.';
     const r = aimDeg * Math.PI / 180, b = st.ball, z0 = st.ground(...b);
     const W = ([x, y]) => [b[0] + x * Math.cos(r) + y * Math.sin(r), b[1] - x * Math.sin(r) + y * Math.cos(r)];
     const Wv = ([x, y]) => [x * Math.cos(r) + y * Math.sin(r), -x * Math.sin(r) + y * Math.cos(r)];
@@ -297,6 +298,7 @@ const Courses = (() => {
   // One putt. With aim/speed it's the player's stroke; without, the green is read and an amateur's error is added.
   // ponytail: error sizes tuned to amateur make rates (~90% at 3 ft, ~35% at 10 ft, <10% at 30 ft). Swap in sensor stroke speed later.
   function putt(st, aimDeg, speed, rand = Math.random) {
+    if (st.done) return 'Hole complete.';
     if (aimDeg == null) {
       const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rand(); return (s - 3) / Math.sqrt(0.5); }; // ~N(0,1)
       const read = readPutt(st);

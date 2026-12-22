@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>Independent club stamp comparison</title>
+<pre id="log"></pre>
+<script src="sim.js"></script><script src="clubreader.js"></script>
+<script src=".club-eval/prior.js"></script>
+<script src="club-glyphs.js"></script><script src="club-scan.js"></script>
+<script>
+(async()=>{
+  const rows=[], dev=location.search.includes('dev');
+  const manifest=await (await fetch(dev?'club_benchmark.json':'unfamiliar.json')).json();
+
+  for(const [id,item] of manifest.entries()){
+
+    const im=new Image();im.src='.club-eval/'+(dev?'':'new')+id+'.jpg';await im.decode();
+    const frames=[ClubScan.capture(im)];
+    if(item.guide){
+      const [x,y,dx,dy]=item.guide, c=document.createElement('canvas');
+      c.width=360;c.height=234;
+      const g=c.getContext('2d'),scale=234/(Math.hypot(dx,dy)*1.6);
+      g.translate(180,117);g.rotate(Math.atan2(dx,dy));g.scale(scale,scale);
+      g.translate(-x,-y-75);g.drawImage(im,0,0,300,450);
+      frames.push(c);
+    }
+    for(const [mode,c] of frames.entries()){
+      const guesses=[];
+      for(const reader of [OldScan,ClubScan]){
+        const hit=reader.describe(c).signature && await reader.read(c);
+        guesses.push(hit?.club||null);
+      }
+      rows.push([id,mode?'guided':'center',item.expected,...guesses]);
+    }
+  }
+  document.querySelector('#log').textContent=JSON.stringify(rows);window.results=rows;
+})().catch(e=>window.failure=String(e));
+</script>

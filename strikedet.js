@@ -32,7 +32,10 @@ function StrikeDet(opt) {
     adapt: 0.04,          // how fast the clean-mat reference follows quiet changes (per frame)
     slowCore: 0.3,        // slow strikes (chips/putts): share of the ball core that changed from the clean mat
   }, opt);
+  // Calibration slider: 60 keeps the tuned thresholds, lower reacts to fainter marks.
+  o.chromaThr *= (o.thr || 60) / 60; o.lumThr *= (o.thr || 60) / 60;
   let clear = 0, lastSc = null, base = null, prevL = null, state = 'idle', tSwing = 0, quietSince = 0, markSince = 0, bestMask = null, bestN = 0, calm = 0;
+  let lastMotion = 0, lastFrameTime = -Infinity;
   const sampleIdx = [];
   for (let k = 0; k < 96; k++) sampleIdx.push(((k * 7919) % (W * H)) | 0);       // fixed pseudo-random pixels for exposure tracking
   const mc = new Float32Array(W * H);                                              // per-pixel recent-motion score (leaky count of moving frames)
@@ -40,7 +43,11 @@ function StrikeDet(opt) {
   const zr = o.roi * (o.zoneK || 1.15), Z = { x0: Math.max(0, (o.ball.x - zr) | 0), x1: Math.min(W, (o.ball.x + zr) | 0), y0: Math.max(0, (o.ball.y - zr) | 0), y1: Math.min(H, (o.ball.y + zr) | 0) };
   const median = a => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
 
+  // Stable color can persist while a moving shadow changes brightness.
+  const colorAge=new Uint8Array(W*H);
   function setBase(px) {
+    colorAge.fill(0);
+    lastMotion = 0; lastFrameTime = -Infinity;
     base = new Uint8ClampedArray(px); prevL = null; bc = new Float32Array(W * H * 3);
     for (let i = 0; i < W * H; i++) { const j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1; bc[i * 3] = px[j] * 255 / s; bc[i * 3 + 1] = px[j + 1] * 255 / s; bc[i * 3 + 2] = s / 3; }
     state = 'idle'; markSince = 0; bestMask = null; bestN = 0; calm = 0; clear = 0; mc.fill(0);
@@ -55,7 +62,7 @@ function StrikeDet(opt) {
 
   // motion / colour-change / ball-core measures for the zone around the ball
   function scan(px, gain) {
-    let n = 0, moved = 0, marked = 0, coreN = 0, coreCh = 0;
+    let n = 0, moved = 0, colored = 0, coreN = 0, coreCh = 0;
     const mask = new Uint8Array(W * H), rc = Math.max(3, o.roi * 0.35);
     for (let y = Z.y0; y < Z.y1; y++) for (let x = Z.x0; x < Z.x1; x++) {
       const i = y * W + x, j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1, lum = s / 3; n++;
@@ -64,15 +71,27 @@ function StrikeDet(opt) {
       const still = dl <= o.motionThr * 0.5 && mc[i] < o.mcMax;                // pixels still moving, or that moved over several recent frames, can't be a mark (club, arms, body)
       let ch = false;
       if (lum > o.minLum) ch = Math.abs(px[j] * 255 / s - bc[i * 3]) + Math.abs(px[j + 1] * 255 / s - bc[i * 3 + 1]) > o.chromaThr;
-      if (!ch && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr) ch = true;
-      if (ch && still) { mask[i] = 1; marked++; }
+      colorAge[i]=ch?Math.min(255,colorAge[i]+1):0;
+      if (ch && (still || colorAge[i]>=3)) { mask[i] = 1; colored++; }
+      else if (!ch && still && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr) mask[i] = 2;
       const dx = x - o.ball.x, dy = y - o.ball.y;
       if (dx * dx + dy * dy <= rc * rc) { coreN++; if (ch || Math.abs(lum / gain - bc[i * 3 + 2]) > o.motionThr * 1.2) coreCh++; }
+    }
+    // Prefer a visible color stripe over brightness-only changes from a
+    // moving shadow. Retain brightness detection for single-color velvet.
+    const useBrightness = colored < n * o.markMin;
+    for (let i = 0; i < mask.length; i++) if (mask[i] === 2) mask[i] = useBrightness ? 1 : 0;
+    // A shaft crossing the reference frame leaves a thin line connected
+    // to the stripe. Reject narrow runs before measuring its bounding box.
+    const thick = new Uint8Array(W * H);
+    for (let y = Z.y0 + 1; y < Z.y1 - 1; y++) for (let x = Z.x0 + 1; x < Z.x1 - 1; x++) {
+      const i = y * W + x;
+      if (mask[i] && mask[i-1] && mask[i+1] && mask[i-W] && mask[i+W]) thick[i] = 1;
     }
     // denoise: keep a changed pixel only if at least 4 of its 8 neighbours changed too, then measure the blob
     const clean = new Uint8Array(W * H); let cnt = 0, sx = 0, sy = 0, edge = 0, bx0 = W, bx1 = 0, by0 = H, by1 = 0; const er = (Z.x1 - Z.x0) * 0.5 * 0.8, ex = (Z.x0 + Z.x1) / 2, ey = (Z.y0 + Z.y1) / 2;
     for (let y = Z.y0 + 1; y < Z.y1 - 1; y++) for (let x = Z.x0 + 1; x < Z.x1 - 1; x++) {
-      const i = y * W + x; if (!mask[i]) continue;
+      const i = y * W + x; if (!mask[i] || !(thick[i] || thick[i-1] || thick[i+1] || thick[i-W] || thick[i+W])) continue;
       if (mask[i - 1] + mask[i + 1] + mask[i - W] + mask[i + W] + mask[i - W - 1] + mask[i - W + 1] + mask[i + W - 1] + mask[i + W + 1] < 4) continue;
       clean[i] = 1; cnt++; sx += x; sy += y; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; if (Math.abs(x - ex) > er || Math.abs(y - ey) > er) edge++;
     }
@@ -83,6 +102,7 @@ function StrikeDet(opt) {
   function push(px, t) {
     if (!base) { setBase(px); return null; }
     const gain = gainVs(px), sc = scan(px, gain); lastSc = sc; const ev = step(t, sc);
+    lastMotion = sc.motion; lastFrameTime = t;
     // between swings the reference follows slow changes (light, a golfer standing still) so only abrupt, lasting, mark-shaped changes count
     if (state === 'idle' && sc.motion < 0.01 && !(sc.marked > o.markMin && sc.marked < o.markMax && sc.edge < o.edgeMax && sc.near < o.nearMax && sc.fill > o.fillMin && sc.size < o.sizeMax)) {
       const a = o.adapt;
@@ -101,12 +121,19 @@ function StrikeDet(opt) {
       return null;
     }
     if (state === 'idle') {
-      if (sc.motion > o.burst) { state = 'swing'; tSwing = t; quietSince = 0; markSince = 0; bestMask = null; bestN = 0; return { type: 'swing', t }; }
+      // Fast cameras split motion across successive frames. Require two
+      // substantial changes within one ordinary camera interval.
+      const sustained = t > lastFrameTime && t - lastFrameTime <= 50 &&
+        Math.min(lastMotion, sc.motion) > o.burst / 2;
+      if (sc.motion > o.burst || sustained) { state = 'swing'; tSwing = t; quietSince = 0; markSince = 0; bestMask = null; bestN = 0; return { type: 'swing', t }; }
       // slow strike: the ball spot changed colour from the clean mat and then stayed put
       if (hasMark && sc.core > o.slowCore && sc.motion < 0.01) { if (++calm >= 4) { calm = 0; state = 'done'; return { type: 'strike', t, mask: sc.mask, slow: true }; } } else calm = 0;
       return null;
     }
-    if (hasMark) { markSince ||= t; if (sc.marked * (W * H) > bestN) { bestN = sc.marked * (W * H); bestMask = sc.mask; } } else markSince = 0;
+    if (hasMark) {
+      markSince ||= t;
+      if (sc.marked > bestN) { bestN = sc.marked; bestMask = sc.mask; }
+    } else markSince = 0;
     if (sc.motion < 0.01) quietSince ||= t; else quietSince = 0;
     if (markSince && t - markSince >= o.persistMs) { state = 'done'; clear = 0; return { type: 'strike', t, mask: bestMask || sc.mask, slow: false }; }
     if ((quietSince && t - quietSince > o.quietMs) || t - tSwing > o.maxSwingMs) { state = 'idle'; return { type: 'practice', t }; }

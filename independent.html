@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Independent club stamp comparison</title>
+<pre id="log"></pre>
+<script src="sim.js"></script><script src="clubreader.js"></script>
+<script src=".club-eval/previous18.js"></script>
+<script src="club-glyphs.js"></script><script src="sole-model.js"></script><script src="club-scan.js"></script>
+<script>
+(async()=>{
+  if(typeof soleModel==='undefined')throw Error('missing model');
+  const mild=location.search.includes("mild");
+  const rows=[], dev=location.search.includes('dev');
+  const manifest=await (await fetch(dev?'tilted.json':'independent.json')).json();
+
+  for(const [id,item] of manifest.entries()){
+
+    const im=new Image();im.src='.club-eval/'+(dev?'tilt':'fresh')+id+'.jpg';await im.decode();
+    const frames=[ClubScan.capture(im)];
+    if(item.guide){
+      const [x,y,dx,dy]=item.guide;
+      const scale=234/(Math.hypot(dx,dy)*2.25);
+      // Fixed perturbations applied to every annotated photo, independent of labels.
+      for(const sign of [-1,1]){
+      const shifted=document.createElement('canvas');shifted.width=360;shifted.height=234;
+      const g=shifted.getContext('2d');
+      g.translate(180+sign*(mild?43:87),117-sign*(mild?15:29));
+      g.rotate(Math.atan2(dx,dy)+sign*Math.PI/(mild?12:6));g.scale(scale,scale);
+      g.translate(-x,-y-75);g.drawImage(im,0,0,300,450);
+      frames.push(shifted);
+      }
+    }
+    for(const [mode,c] of frames.entries()){
+      const guesses=[];
+      for(const reader of [OldScan,ClubScan]){
+        const hit=(reader===ClubScan||reader.describe(c).signature) && await reader.read(c);
+        guesses.push(hit?.club||null);
+      }
+      rows.push([id,['center','left','right'][mode],item.expected,...guesses]);
+    }
+  }
+  document.querySelector('#log').textContent=JSON.stringify(rows);window.results=rows;
+})().catch(e=>window.failure=String(e));
+</script>
