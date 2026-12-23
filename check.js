@@ -63,7 +63,8 @@ function checkRounds(terrain) {
         while(!s.done){
           const count=s.shots.length;
           assert(count<h.par+5,'hole failed to terminate');
-          if(s.lie==='green') C.putt(s,undefined,undefined,random);
+          const putting=s.lie==='green';
+          if(putting) C.puttOut(s,random);
           else {
             const to=C.dist(s.ball,h.pin)+C.elevationTo(s,h.pin);
             const club=Object.keys(CLUBS).find(c=>carries[c]<=to-3)||'Chip';
@@ -74,7 +75,8 @@ function checkRounds(terrain) {
           assert.equal(s.shots.length,count+1);
           const shot=s.shots.at(-1);
           const landing=C.lieAt(h,shot.pts.at(-1));
-          const penalty=Number(landing==='water'||landing==='ob');
+          const penalty=putting?shot.penalty:Number(landing==='water'||landing==='ob');
+          if(putting)assert(s.done&&penalty>=0&&penalty<=2&&s.strokes<=Math.max(h.par+5,expected+1),'putting finishes the hole');
           expected+=1+penalty;
           assert.equal(shot.penalty,penalty);
           assert.equal(s.strokes,expected);
@@ -144,12 +146,18 @@ console.log('terrain ok');
   assert(tr.aim < -1, 'aims left of the hole on a right-falling green: ' + tr.aim.toFixed(2));
   const tc = C.start('Pine Hollow', 1, (x, y) => -0.02 * x); tc.ball = at(20); tc.lie = 'green';
   C.putt(tc, tr.aim, tr.speed); assert(tc.done, 'the read holes the breaking putt');
-  // amateur make rates
-  for (const [ft, lo, hi] of [[3, 0.8, 1], [10, 0.2, 0.55], [30, 0, 0.15]]) {
-    let made = 0;
-    for (let i = 0; i < 200; i++) { const s = C.start('Pine Hollow', 1); s.ball = at(ft); s.lie = 'green'; C.putt(s, undefined, undefined, rng); made += s.done; }
-    console.log(`make rate from ${ft} ft: ${(made / 2).toFixed(0)}%`);
-    assert(made / 200 >= lo && made / 200 <= hi, ft + ' ft make rate');
+  // putts by distance: tap-ins 1, close 1 or 2, long 2 or 3, and never better from further away
+  let last = 0;
+  for (const [ft, low, high] of [[2, 1, 1], [6, 1, 2], [12, 1, 2], [19, 1, 2], [25, 2, 3], [38, 2, 3]]) {
+    let sum = 0;
+    for (let i = 0; i < 200; i++) {
+      const s = C.start('Pine Hollow', 1, (x, y) => -0.02 * x); s.ball = at(ft); s.lie = 'green'; C.puttOut(s, rng);
+      const shot = s.shots[0], n = s.strokes; sum += n;
+      assert(s.done && n >= low && n <= high, `${ft} ft took ${n}`);
+      assert(C.dist(shot.pts.at(-1), pin) === 0 && shot.pts.every(p => p.every(Number.isFinite)), 'rolls into the cup');
+      const jump = Math.max(...shot.pts.slice(1).map((p, j) => C.dist(p, shot.pts[j]))); assert(jump < 1.2, 'no jumps in the path: ' + jump.toFixed(2));
+    }
+    console.log(`average putts from ${ft} ft: ${(sum / 200).toFixed(2)}`); assert(sum / 200 >= last - 0.05, 'more putts from further'); last = sum / 200;
   }
 }
 

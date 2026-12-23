@@ -114,7 +114,7 @@ All numbers come from offline tests, not live hardware.
 | Strike detection, body staying in the ball zone | 1/261 simulated marks detected, 1/87 false strikes |
 | Detector cost | 0.070 ms per frame median, 0.383 ms worst |
 | Earlier club-sole experiment on generated engraved soles | 8/24 correct, 0 wrong, about 2 s per image |
-| Putting model sanity check (`node check.js`) | make rates 93% / 40% / 9% at 3, 10 and 30 feet |
+| Putting (`node check.js`) | one tap finishes the hole: 1 putt inside 3 feet, 1 or 2 up to 20 feet, 2 or 3 beyond; more likely the higher number the further out |
 
 Reading club soles from real photos is still weak, which is why it is only a suggestion.
 

@@ -21,7 +21,7 @@
   swing(true,70);advanceTurn();check(activePlayer===1,'next golfer');undoShot();check(state()===was,'undo after the turn passed');
   // a putt, and a hole that was finished by it
   Object.assign(round,{ball:[round.h.pin[0],round.h.pin[1]-1],lie:'green'});golfers[1].state.done=true;golfers[1].scores=[3];activate(0);
-  was=state();keepUndo();afterStroke(Courses.putt(round,null,null,()=>.5));check(round.done&&golfers[0].scores.length===1,'holed');undoShot();check(state()===was,'undo a finished hole');
+  was=state();keepUndo();afterStroke(Courses.puttOut(round));check(round.done&&golfers[0].scores.length===1,'holed');undoShot();check(state()===was,'undo a finished hole');
   // the next hole closes the door
   swing(true,60);startHole(1);check(!canUndo(),'no undo across holes');
   // cues
