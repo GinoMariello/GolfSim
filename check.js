@@ -24,7 +24,10 @@ assert(analyzeMark(new Uint8Array(4), 2, 2, { x: 0, y: 0 }, 0).n === 0, 'empty m
 // courses
 const C = global.Courses = require('./courses.js');
 let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (const name of Object.keys(C.COURSES)) assert((name === 'The Short Loop' ? [27] : [35, 36]).includes(C.par(name)), name + ' par');
+for (const name of Object.keys(C.COURSES)) {
+  assert.strictEqual(C.COURSES[name].holes.length, 18, name + ' has 18 holes');
+  for (const part of ['front', 'back']) assert((name === 'The Short Loop' ? [27] : [35, 36]).includes(C.par(name, part)), `${name} ${part} par`);
+}
 // range: target greens hold the ball where the yardage says
 for (const t of C.hole(C.RANGE, 0).targets) assert(C.lieAt(C.hole(C.RANGE, 0), C.targetSpot(t)) === 'green' && Math.abs(Math.hypot(...C.targetSpot(t)) - t[0]) < 1e-6, 'range target ' + t[0]);
 assert.strictEqual(C.lieAt(C.hole(C.RANGE, 0), [0, 0]), 'tee');
@@ -43,8 +46,10 @@ assert.notStrictEqual(st.lie, 'water', 'dropped out of the water');
 // One exceptional round is legal. Check each stroke independently, then
 // apply the existing plausibility bounds to a sample of complete rounds.
 const carries = Object.fromEntries(Object.keys(CLUBS).map(c=>[c,fly(launch({club:c,speedMph:CLUBS[c].speed})).carry]));
+// node check.js 0/4 … 3/4 share out the courses so the parts can run side by side
+const [part,parts]=(process.argv[2]||'0/1').split('/').map(Number);
 function checkRounds(terrain) {
-  for (const [name,course] of Object.entries(C.COURSES)) {
+  for (const [name,course] of Object.entries(C.COURSES).filter((_,i)=>i%parts===part)) {
     const totals=[];
     for(let trial=1;trial<=20;trial++){
       let state=trial;
@@ -86,7 +91,7 @@ function checkRounds(terrain) {
     }
     const mean=totals.reduce((a,b)=>a+b,0)/totals.length;
     console.log(name,terrain?'terrain':'flat','20 rounds',Math.min(...totals),Math.max(...totals),'mean',mean);
-    assert(mean>=(C.par(name)<30?20:30) && mean<=(terrain?60:55), name+' implausible average');
+    assert(mean>=(C.par(name)<60?40:60) && mean<=(terrain?120:110), name+' implausible average');
   }
 }
 checkRounds(false);

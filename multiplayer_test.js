@@ -9,7 +9,7 @@
   const results=[];
   try{
     for(const count of [2,3,4]){
-      $('courseSel').selectedIndex=count-2;
+      $('courseSel').selectedIndex=count-2;$('partSel').value={2:'front',3:'back',4:'full'}[count];$('partSel').onchange();
       $('playerCount').value=count;$('playerCount').onchange();
       const names=[...$('roster').children];
       names.forEach((e,i)=>e.value=['Alex','Sam','Alex','Jo'][i]);
@@ -17,9 +17,9 @@
       check(new Set(golfers.map(g=>g.name)).size===count,'names');
       const totals=golfers.map(()=>0);
       const course=round.course;
-      const holes=Courses.COURSES[course].holes.length;
+      const [first,holes]=Courses.PARTS[part()];
       for(let i=0;i<holes;i++){
-        check(round.i===i && activePlayer===0,'tee order');
+        check(round.i===first+i && activePlayer===0,'tee order');
         onReading({type:'cam',overhead:true,confidence:'Low',mark:{path:0}});
         check(!pending && activePlayer===0 && !round.strokes,'rejected shot');
         let turns=0;
@@ -46,7 +46,9 @@
           const strokes=g.state.shots.reduce((n,shot)=>n+1+shot.penalty,0);
           totals[j]+=strokes;
           check(g.scores[i]===strokes,'hole total');
-          check(+$('scorecard').rows[j+2].cells[holes+1].textContent===totals[j],'card total');
+          const nine=i<9?0:9,sum=g.scores.slice(nine).reduce((a,b)=>a+b,0),at=(nine?count+2:0)+j+2;
+          check(+$('scorecard').rows[at].cells[10].textContent===sum,'card total');
+          if(holes===18)check($('scorecard').querySelector('.total').textContent.includes(`${g.name} ${totals[j]} (`),'18-hole total');
         });
         if(i<holes-1)$('nextHole').click();
       }

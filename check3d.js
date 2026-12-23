@@ -8,7 +8,8 @@ let failed = 0;
 for (const f of files) {
   if (Object.values(Courses.COURSES).some(c => c.pack === path.basename(f, '.js'))) {   // several courses in one file
     require(path.resolve(f));
-    for (const [name, c] of Object.entries(Courses.COURSES)) if (c.pack === path.basename(f, '.js')) c.holes.forEach((_, i) => {
+    for (const [name, c] of Object.entries(Courses.COURSES)) c.holes.forEach((_, i) => {
+      if (c.pack !== path.basename(f, '.js') && i < 9) return;   // that front nine has its own files
       const errs = Hole3D.validate(name, i + 1, Hole3D.get(name, i + 1), Courses);
       if (errs.length) { failed++; console.log('FAIL', name, i + 1); errs.slice(0, 5).forEach(e => console.log('  -', e)); } else console.log('ok  ', name, i + 1);
     });

@@ -6,7 +6,7 @@
 //   guide: 'Lay up short of the creek...',     // strategy tip, ≤ 220 chars
 //   time: 'morning' | 'noon' | 'evening',      // lighting
 //   elevation(along, off) { return 0; },       // ground height in yards at hole-local coords (see courses.js)
-//   trees: [[along, off, height, 'pine' | 'oak' | 'birch' | 'cactus'], ...],
+//   trees: [[along, off, height, 'pine' | 'oak' | 'birch' | 'cactus' | 'palm'], ...],
 //   rocks: [[along, off, size], ...],
 //   path:  [[along, off], ...],                // cart path polyline (optional)
 // });
@@ -64,7 +64,7 @@ const Hole3D = (() => {
     };
     check(d.trees, 'trees', 400, ([a, o, ht, k]) =>
       !inBounds(a, o) ? 'out of bounds' : !placeable(a, o) ? 'sits on fairway/green/bunker/water/tee'
-        : !(ht >= 5 && ht <= 30) ? 'height 5–30' : !['pine', 'oak', 'birch', 'cactus'].includes(k) ? 'kind pine|oak|birch|cactus' : '');
+        : !(ht >= 5 && ht <= 30) ? 'height 5–30' : !['pine', 'oak', 'birch', 'cactus', 'palm'].includes(k) ? 'kind pine|oak|birch|cactus|palm' : '');
     check(d.rocks, 'rocks', 60, ([a, o, s]) =>
       !inBounds(a, o) ? 'out of bounds' : !placeable(a, o) ? 'sits on fairway/green/bunker/water/tee' : !(s >= 0.5 && s <= 6) ? 'size 0.5–6' : '');
     check(d.path, 'path', 200, ([a, o]) => !inBounds(a, o) ? 'out of bounds' : '');

@@ -26,7 +26,7 @@
     tapTarget(Courses.targetSpot(targetOf(150)));check(practice.target===150&&practice.mode==='target','tap a flag');
     const club=$('club').value;swing(Sim.CLUBS[club].speed);check(practice.shots.at(-1).away<20,'aimed at the flag: '+practice.shots.at(-1).away);
     // Mini games: every one plays to the end from its button, alone and with three golfers
-    const hit=()=>swing(Sim.CLUBS[$('club').value].speed*(.94+.1*Math.random()),Math.random()*3-1.5),scores={};
+    const hit=()=>swing(Sim.CLUBS[$('club').value].speed*(.94+.1*Math.random()),Math.random()*3-1.5),gameScores={};
     for(const count of [1,3]){
       Object.keys(Games.LIST).forEach((id,i)=>{
         tab('tabGames');practice.count=count;$('gameList').querySelectorAll('button')[i].click();
@@ -36,7 +36,7 @@
         while(!practice.game.over){check(n++<200,'stuck '+id);hit();}
         check(saves.player.shots.length-saved===practice.game.players[0].n,'only the signed-in golfer’s balls are kept');
         check(/Final score|wins|Tie/.test($('practiceMsg').textContent)&&!$('gameAgain').hidden,'ending '+id+': '+$('practiceMsg').textContent);
-        if(count===1){scores[id]=saves.player.bests[id]||0;if(practice.game.players[0].score)check(scores[id]===practice.game.players[0].score&&/personal best/.test($('practiceMsg').textContent),'best '+id);}
+        if(count===1){gameScores[id]=saves.player.bests[id]||0;if(practice.game.players[0].score)check(gameScores[id]===practice.game.players[0].score&&/personal best/.test($('practiceMsg').textContent),'best '+id);}
         $('gameQuit').click();check(!$('gameList').hidden&&!practice.game,'back to the list');
       });
     }
@@ -44,26 +44,31 @@
     for(let i=0;i<5;i++){$('demo').click();finishShot();}
     check(practice.game.over&&JSON.stringify(was)===JSON.stringify(saves.player.bests),'demo game keeps the old best');
     tab('tabRange');check(!practice.game&&!$('practiceMode').hidden&&$('gameList').hidden,'back to practice');
-    const best=scores;
+    const best=gameScores;
     // Rounds resume where they stopped
-    tab('tabCourse');$('courseSel').value='The Short Loop';$('courseSel').onchange();
+    tab('tabCourse');check(part()==='full'&&Courses.COURSES['Pine Hollow'].holes.length===18,'18 holes to begin with');$('partSel').value='front';$('partSel').onchange();$('courseSel').value='The Short Loop';$('courseSel').onchange();
     const play=()=>puttable()?$('puttBtn').click():swing(Sim.CLUBS[$('club').value].speed*(.92+.1*Math.random()));
-    while(!round.done)play();$('nextHole').click();play();
+    while(!round.done)play();$('nextHole').click();swing(Sim.CLUBS[$('club').value].speed,3);
     const before=JSON.stringify([round.ball,round.lie,round.strokes,scores]);
     $('courseSel').value='Copper Mesa';$('courseSel').onchange();check(round.course==='Copper Mesa'&&!round.strokes,'other course starts fresh');
     $('courseSel').value='The Short Loop';$('courseSel').onchange();
     check(JSON.stringify([round.ball,round.lie,round.strokes,scores])===before&&round.i===1,'round resumed');
     check(typeof round.ground(1,1)==='number'&&round.shots.length===1,'terrain and shots restored');
+    // The back nine is its own round and card; the front nine is still there afterward
+    $('partSel').value='back';$('partSel').onchange();check(round.i===9&&/Hole 10/.test($('holeTitle').textContent)&&!scores.length,'back nine starts on 10');
+    while(!round.done)play();$('nextHole').click();swing(Sim.CLUBS[$('club').value].speed,3);check(round.i===10&&scores.length===1,'hole 11');
+    openCourse('The Short Loop');check(round.i===10&&scores.length===1,'back nine resumes');
+    $('partSel').value='front';$('partSel').onchange();check(JSON.stringify([round.ball,round.lie,round.strokes,scores])===before,'front nine kept');
     // A second golfer has separate saves and settings, and gets a clean slate
     $('kHand').value='left';$('kHand').oninput();
     signIn('Kim');document.querySelector('.tutorial [data-x=skip]').click();
     check($('kHand').value==='right'&&!practice.shots.length&&!round.strokes&&golfers[0].name==='Kim','second player');
-    signIn('pat');check($('kHand').value==='left'&&saves.names.length===2,'first player back');
+    signIn('pat');check(part()==='front','their choice of nine');check($('kHand').value==='left'&&saves.names.length===2,'first player back');
     $('courseSel').value='The Short Loop';$('courseSel').onchange();
     check(round.i===1&&round.strokes>0,'their round is still there');
     // Finish the round: it lands in the record, and nothing is left in progress
     for(;;){while(!round.done)play();if(round.i===8)break;$('nextHole').click();}
-    check(saves.player.rounds.length===1&&saves.player.rounds[0].scores.length===9&&/Round saved/.test($('holeMsg').textContent),'round saved');
+    check(saves.player.rounds.length===1&&saves.player.rounds[0].scores.length===9&&/Round saved/.test($('holeMsg').textContent)&&saves.player.rounds[0].part==='front','round saved');
     check(!saves.player.progress['The Short Loop'],'nothing in progress');
     // A round with demo swings is not
     $('nextHole').click();$('demo').click();finishShot();
@@ -71,8 +76,13 @@
     check(saves.player.rounds.length===1&&/demo swings/.test($('holeMsg').textContent),'demo round not saved');
     // Damaged progress never blocks play
     for(const bad of [{},{i:2},{i:0,golfers:[{name:'x',scores:[],state:{ball:[0],lie:'tee'}}]},7]){saves.saveProgress('Pine Hollow',bad);openCourse('Pine Hollow');check(round.course==='Pine Hollow'&&round.i===0&&!round.strokes,'bad progress');}
+    // A full 18, all the way in
+    openCourse('The Short Loop');$('partSel').value='full';$('partSel').onchange();
+    for(;;){while(!round.done)play();if(round.i===17)break;$('nextHole').click();}
+    {const r=saves.player.rounds.at(-1);check(r.part==='full'&&r.scores.length===18&&r.par===54,'18 holes saved');}
+    $('nextHole').click();check(round.i===0&&!scores.length,'new 18');
     showSaves();const text=document.querySelector('dialog.sheet').innerText;
-    check(/The Short Loop/.test(text)&&/Game bests/.test(text)&&/Kim/.test(text),'saves page');
+    check(/The Short Loop · Front 9/.test(text)&&/The Short Loop · 18 holes/.test(text)&&/Game bests/.test(text)&&/Kim/.test(text),'saves page');
     document.querySelector('dialog.sheet button').click();
     return {ok:true,challenge:best,rounds:saves.player.rounds,clubs:Saves.distances(saves.player.shots).length,bytes:localStorage.getItem(KEY).length};
   }finally{if(prior===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,prior);}

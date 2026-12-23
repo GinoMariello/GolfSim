@@ -78,7 +78,7 @@ The cadence check cannot authenticate footage or detect synthetic duplicated fra
 - **Club reading** uses the calibrated camera scanner in `club-scan.js`. It matches colored tags, compares saved images and checks isolated upright stamp shapes against system fonts. The separate standard camera path uses `clubreader.js` with Tesseract. The PaddleOCR files are for experiments.
 - **Physics** (`sim.js`): per-club speed, smash factor, launch and spin, then ball flight with drag, spin lift and spin decay, with a speed knob for per-player calibration.
 - **Wind and air** (`sim.js`, `index.html`): wind speed and direction, temperature and altitude sliders. Drag and lift act on the ball's speed through the air, so a headwind costs carry, a crosswind pushes the ball sideways and thin air flies farther. On a course the wind is fixed to the hole; on the range it is relative to the shot. A wind arrow shows on the range and on the 2D and 3D course views. In offline tests a 15 mph wind moves a 211-yard driver carry to 197 yards into the wind and 217 yards downwind (`node wind_test.js`).
-- **Courses** (`courses.js`, `view3d.js`, `holes3d/`): seven 9-hole courses rendered in 3D, plus putting: Pine Hollow, Saltmarsh Links, The Templates, The Short Loop (all par 3s, the easiest start), Copper Mesa (desert), Cloudline Ridge (mountains) and Blackwater Bend (water).
+- **Courses** (`courses.js`, `view3d.js`, `holes3d/`): ten 18-hole courses, playable as 18 holes, front 9 or back 9, rendered in 3D, plus putting: Pine Hollow, Saltmarsh Links, The Templates, The Short Loop (all par 3s, the easiest start), Copper Mesa (desert), Cloudline Ridge (mountains), Blackwater Bend (water), Coral Cay (tropical island), Ember Woods (fall color) and Frostpine (snow).
 - **Driving range** (`index.html`, `courses.js`): target greens from 50 to 250 yards in 2D and 3D, with free practice and aim at a target.
 - **Mini games** (`games.js`): 10-Shot Challenge, Long Drive, Climb the Ladder, Shrinking Circle and Jackpot, for one to four players taking turns.
 - **Players and saves** (`saves.js`): signing in is just picking a name; there is no password or server. Rounds in progress, finished scores, measured range distances and golfer settings stay in the browser on that device. A backup file moves them to another device. Demo swings are never saved to a player's record.
@@ -109,7 +109,7 @@ python3 -m http.server 8766
 node saves_test.js   # players, saved rounds and shots, backups
 node games_test.js   # rules, turns and endings of the mini games
 node check3d.js   # terrain and scenery of every hole
-node check.js   # physics, 120 scoring rounds, putting and club-reading checks
+node check.js   # (about 2 minutes; `node check.js 0/4` to `3/4` run it in parallel parts) physics, 120 scoring rounds, putting and club-reading checks
 node wind_test.js   # wind and air-density checks
 node floor_test.js    # untaped steel over ten floors at 60 fps, judged by the worst one
 node silver_test.js   # untaped steel clubheads: reflections, shaft, blur, ball, shadow and floor color

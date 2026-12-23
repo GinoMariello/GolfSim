@@ -8,7 +8,7 @@ assert(!s.signedIn); s.addShot(shot(1));
 assert(!s.signIn('   ')); s.signIn('  Dad '); assert.equal(s.player.name, 'Dad'); assert.equal(s.player.shots.length, 1, 'guest shots carry over');
 s.addShot(shot(2, 'Driver', 210)); s.setKnob('kHand', 'left'); s.saveProgress('Pine Hollow', { i: 3 });
 s.signIn('Sam'); assert.equal(s.player.shots.length, 0, 'players are separate'); assert.deepEqual(s.names, ['Dad', 'Sam']);
-assert.equal(s.addRound('Pine Hollow', 36, [{ name: 'Sam', scores: [4, 5] }, { name: 'dad', scores: [3, 4] }, { name: 'Visitor', scores: [6, 6] }], 9), 2, 'known golfers get the round');
+assert.equal(s.addRound('Pine Hollow', 36, [{ name: 'Sam', scores: [4, 5] }, { name: 'dad', scores: [3, 4] }, { name: 'Visitor', scores: [6, 6] }], 'back', 9), 2, 'known golfers get the round');
 s.signIn('DAD'); assert.equal(s.names.length, 2, 'names ignore case'); assert.deepEqual(s.player.rounds[0].scores, [3, 4]);
 const again = Saves.open(d); assert.equal(again.player.name, 'Dad'); assert.equal(again.player.knobs.kHand, 'left'); assert.equal(again.player.progress['Pine Hollow'].i, 3, 'survives a reload');
 again.signIn('Sam'); s.addShot(shot(5)); assert.equal(s.player.name, 'Sam', 'two tabs share one store'); s.signIn('Dad');

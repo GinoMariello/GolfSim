@@ -14,6 +14,16 @@ const Courses = (() => {
       { par: 5, len: 535, bend: [300, 20], bunkers: [[290, -24, 9], [515, 14, 6]] },
       { par: 4, len: 430, bunkers: [[260, -18, 8], [265, 18, 8]] },
       { par: 4, len: 400, bend: [240, 10], water: [[280, 30, 60, 12]], bunkers: [[385, -15, 7]] },
+      // back nine
+      { par: 4, len: 390, bend: [235, -12], bunkers: [[245, 20, 8]] },
+      { par: 4, len: 350, bunkers: [[220, -20, 7], [336, 14, 6]] },
+      { par: 3, len: 175, water: [[120, -36, 40, 13]], bunkers: [[165, 14, 6]] },
+      { par: 5, len: 525, bend: [280, 18], bunkers: [[290, -21, 8], [510, -14, 6]] },
+      { par: 4, len: 405, bunkers: [[255, 20, 8], [390, -15, 6]] },
+      { par: 4, len: 335, bend: [205, -26], bunkers: [[210, 21, 8]] },
+      { par: 3, len: 155, water: [[88, 0, 26, 36]] },
+      { par: 4, len: 425, bend: [250, 10] },
+      { par: 5, len: 515, bend: [270, -15], water: [[420, 0, 12, 40]], bunkers: [[502, 15, 6]] },
     ] },
     'Saltmarsh Links': { fw: 22, style: 'links', holes: [
       { par: 4, len: 360, bunkers: [[220, -14, 6], [230, 12, 6]] },
@@ -25,6 +35,16 @@ const Courses = (() => {
       { par: 4, len: 445, bunkers: [[270, 16, 9]] },
       { par: 5, len: 545, bend: [320, -20], water: [[460, 0, 12, 45]] },
       { par: 4, len: 390, bend: [230, -15], bunkers: [[235, 20, 8], [375, -14, 6], [378, 14, 6]] },
+      // back nine
+      { par: 4, len: 385, bunkers: [[235, 26, 7], [370, -14, 5]] },
+      { par: 3, len: 165, bunkers: [[152, -12, 5], [155, 12, 5]] },
+      { par: 5, len: 530, bend: [285, 15], water: [[290, -42, 90, 12]] },
+      { par: 4, len: 400, bend: [240, -18], bunkers: [[250, 27, 8]] },
+      { par: 4, len: 330, bunkers: [[205, -8, 6], [235, 9, 6], [318, 14, 5]] },
+      { par: 3, len: 195, water: [[105, 0, 40, 40]] },
+      { par: 4, len: 440, bunkers: [[265, -27, 8]] },
+      { par: 4, len: 370, bend: [225, 20], bunkers: [[356, -14, 6]] },
+      { par: 5, len: 520, bend: [280, -12], water: [[430, 0, 12, 45]], bunkers: [[506, 14, 6]] },
     ] },
     // Classic template holes: century-old design ideas architects reuse everywhere (no single real course copied).
     'The Templates': { fw: 20, holes: [
@@ -37,6 +57,16 @@ const Courses = (() => {
       { par: 4, len: 360, template: 'Punchbowl', bunkers: [[230, 18, 8], [215, -20, 7]] },
       { par: 3, len: 215, template: 'Biarritz', bunkers: [[205, -16, 5], [205, 16, 5]] },
       { par: 5, len: 520, template: 'Double Plateau', bend: [270, -15], bunkers: [[280, 22, 9], [505, -15, 6], [505, 15, 6]] },
+      // back nine
+      { par: 4, len: 375, bunkers: [[240, 23, 8]] },
+      { par: 3, len: 170, bunkers: [[158, -12, 6], [160, 12, 6], [185, -7, 4]] },
+      { par: 4, len: 395, bunkers: [[235, -18, 8], [255, 18, 8]] },
+      { par: 4, len: 430, bend: [240, 22], bunkers: [[418, -13, 6]] },
+      { par: 5, len: 540, bunkers: [[300, -24, 8], [300, 24, 8], [525, 14, 6]] },
+      { par: 4, len: 320, bunkers: [[306, -14, 6]] },
+      { par: 3, len: 180, bunkers: [[150, 0, 10], [158, -15, 6]] },
+      { par: 4, len: 365, bunkers: [[215, -23, 7], [240, 23, 7], [350, 14, 6]] },
+      { par: 5, len: 510, bend: [265, 28], water: [[400, 0, 12, 42]], bunkers: [[270, -24, 9], [495, -14, 6]] },
     ] },
     // pack: these courses' 3D dressing lives together in holes3d/<pack>.js
     'The Short Loop': { fw: 17, pack: 'more-courses', holes: [
@@ -49,6 +79,16 @@ const Courses = (() => {
       { par: 3, len: 130, water: [[72, 0, 18, 38]] },
       { par: 3, len: 65, bunkers: [[66, 16, 4]] },
       { par: 3, len: 150, bunkers: [[138, -14, 6], [152, 16, 5]] },
+      // back nine
+      { par: 3, len: 100 },
+      { par: 3, len: 125, bunkers: [[113, -15, 5]] },
+      { par: 3, len: 80, water: [[50, 0, 12, 30]] },
+      { par: 3, len: 145, bunkers: [[135, 16, 5], [148, -16, 5]] },
+      { par: 3, len: 90 },
+      { par: 3, len: 110, water: [[100, 34, 22, 13]] },
+      { par: 3, len: 70, bunkers: [[56, 0, 4]] },
+      { par: 3, len: 135 },
+      { par: 3, len: 160, water: [[92, 0, 20, 38]], bunkers: [[163, 16, 5]] },
     ] },
     'Copper Mesa': { fw: 21, style: 'desert', pack: 'more-courses', holes: [
       { par: 4, len: 375, bend: [225, 12], bunkers: [[235, -22, 8], [360, 15, 6]] },
@@ -60,6 +100,16 @@ const Courses = (() => {
       { par: 4, len: 390, bend: [215, -28], bunkers: [[220, 26, 9], [376, 14, 6]] },
       { par: 5, len: 505, bend: [270, -10], water: [[405, 0, 13, 42]], bunkers: [[490, 15, 6]] },
       { par: 4, len: 425, bunkers: [[265, 20, 8], [410, -15, 6], [412, 15, 6]] },
+      // back nine
+      { par: 4, len: 400, bend: [245, 16], bunkers: [[255, -25, 8]] },
+      { par: 3, len: 155, bunkers: [[145, -14, 6], [158, 16, 5]] },
+      { par: 4, len: 345, bunkers: [[210, -10, 7], [330, 14, 6]] },
+      { par: 5, len: 545, bend: [290, -20], bunkers: [[300, 25, 9], [530, 14, 6]] },
+      { par: 4, len: 420, bunkers: [[260, -25, 8], [405, 15, 6]] },
+      { par: 4, len: 365, bend: [215, 24], bunkers: [[222, -25, 8]] },
+      { par: 3, len: 210, bunkers: [[196, 14, 6]] },
+      { par: 4, len: 380, bunkers: [[235, 25, 8], [240, -25, 8]] },
+      { par: 5, len: 515, bend: [275, 12], bunkers: [[285, -25, 9], [500, -15, 6]] },
     ] },
     'Cloudline Ridge': { fw: 18, style: 'alpine', pack: 'more-courses', holes: [
       { par: 4, len: 395, bend: [235, -14], bunkers: [[245, 21, 8]] },
@@ -71,6 +121,16 @@ const Courses = (() => {
       { par: 4, len: 405, bend: [240, -20], bunkers: [[250, 22, 8], [392, 14, 6]] },
       { par: 5, len: 515, bend: [275, -22], bunkers: [[285, 23, 9], [500, -15, 6]] },
       { par: 4, len: 380, bend: [225, 8], water: [[325, 0, 11, 40]] },
+      // back nine
+      { par: 4, len: 375, bend: [220, 12], bunkers: [[230, -22, 8]] },
+      { par: 5, len: 520, water: [[410, 0, 12, 40]], bunkers: [[505, 15, 6]] },
+      { par: 3, len: 165, bunkers: [[148, 0, 6]] },
+      { par: 4, len: 410, bend: [245, -16], bunkers: [[255, 22, 8]] },
+      { par: 4, len: 340, bunkers: [[215, 22, 7], [326, -14, 6]] },
+      { par: 3, len: 195 },
+      { par: 4, len: 430, bend: [255, 14] },
+      { par: 4, len: 385, water: [[345, 35, 38, 11]], bunkers: [[235, -22, 8]] },
+      { par: 5, len: 535, bend: [285, -18], bunkers: [[295, 23, 9], [520, -14, 6]] },
     ] },
     'Blackwater Bend': { fw: 19, pack: 'more-courses', holes: [
       { par: 4, len: 365, bend: [220, -12], water: [[255, 38, 70, 13]] },
@@ -82,6 +142,79 @@ const Courses = (() => {
       { par: 3, len: 185, water: [[150, -36, 45, 14]], bunkers: [[188, 16, 5]] },
       { par: 5, len: 525, bend: [285, -24], water: [[290, 41, 75, 14]], bunkers: [[510, -15, 6]] },
       { par: 4, len: 385, bend: [230, 15], water: [[340, -36, 40, 13]], bunkers: [[372, 15, 6]] },
+      // back nine
+      { par: 4, len: 380, bend: [225, 14], water: [[255, -41, 65, 14]] },
+      { par: 3, len: 170, water: [[95, 0, 34, 38]] },
+      { par: 4, len: 350, water: [[290, 0, 10, 40]], bunkers: [[215, -22, 7]] },
+      { par: 5, len: 510, bend: [275, -16], water: [[285, 41, 75, 14]], bunkers: [[495, -15, 6]] },
+      { par: 4, len: 415, water: [[245, -41, 60, 14]], bunkers: [[400, 15, 6]] },
+      { par: 3, len: 150, water: [[135, 36, 40, 13]], bunkers: [[152, -16, 5]] },
+      { par: 4, len: 395, bend: [235, 20], water: [[335, 0, 11, 41]] },
+      { par: 4, len: 360, bend: [220, -12], water: [[250, 40, 55, 13]] },
+      { par: 5, len: 530, bend: [285, 10], water: [[420, 0, 12, 42], [500, -38, 40, 13]] },
+    ] },
+    'Coral Cay': { fw: 21, style: 'tropical', pack: 'more-courses', holes: [
+      { par: 4, len: 350, bend: [215, 10], bunkers: [[225, -21, 8]] },
+      { par: 3, len: 150, water: [[85, 0, 28, 40]], bunkers: [[153, 15, 5]] },
+      { par: 5, len: 500, bend: [265, -18], water: [[280, 41, 70, 14]], bunkers: [[485, -15, 6]] },
+      { par: 4, len: 310, bunkers: [[205, -10, 6], [225, 10, 6], [296, 14, 6]] },
+      { par: 4, len: 405, bend: [240, 20], water: [[235, -41, 65, 14]] },
+      { par: 3, len: 190, water: [[172, -36, 40, 14]], bunkers: [[190, 16, 5]] },
+      { par: 4, len: 380, bend: [225, -25], bunkers: [[230, 24, 9], [366, 14, 6]] },
+      { par: 5, len: 520, bend: [280, 15], water: [[415, 0, 12, 42]], bunkers: [[290, -23, 8]] },
+      { par: 4, len: 395, water: [[345, 38, 45, 13]], bunkers: [[381, -15, 6]] },
+      // back nine
+      { par: 4, len: 370, bunkers: [[230, -25, 8]] },
+      { par: 4, len: 390, bend: [235, -16], water: [[240, 42, 65, 14]] },
+      { par: 3, len: 140, water: [[122, -36, 35, 14]], bunkers: [[143, 16, 5]] },
+      { par: 5, len: 515, bend: [275, 12], bunkers: [[285, -25, 8], [500, 14, 6]] },
+      { par: 4, len: 325, water: [[265, 0, 10, 42]] },
+      { par: 3, len: 180, water: [[100, 0, 35, 40]] },
+      { par: 4, len: 415, bend: [245, 10], bunkers: [[255, -25, 8], [400, -15, 6]] },
+      { par: 4, len: 355, bend: [215, 22], bunkers: [[222, -25, 8]] },
+      { par: 5, len: 505, bend: [270, -10], water: [[410, 0, 12, 42]], bunkers: [[490, 15, 6]] },
+    ] },
+    'Ember Woods': { fw: 19, style: 'autumn', pack: 'more-courses', holes: [
+      { par: 4, len: 385, bend: [230, 14], bunkers: [[240, -21, 8]] },
+      { par: 5, len: 510, bend: [270, -16], water: [[400, 0, 12, 42]], bunkers: [[495, 14, 6]] },
+      { par: 4, len: 325, bunkers: [[210, 0, 7], [311, -14, 6]] },
+      { par: 3, len: 175, bunkers: [[163, -13, 6], [178, 16, 5]] },
+      { par: 4, len: 430, bend: [255, -10], bunkers: [[262, 21, 8]] },
+      { par: 4, len: 360, bend: [210, 27], bunkers: [[215, -24, 9]] },
+      { par: 3, len: 145, water: [[126, -36, 30, 14]], bunkers: [[148, 16, 5]] },
+      { par: 5, len: 530, bend: [285, 20], bunkers: [[295, -23, 9], [430, 19, 7], [515, -15, 6]] },
+      { par: 4, len: 405, bend: [240, -12], water: [[350, 38, 40, 13]] },
+      // back nine
+      { par: 4, len: 375, bunkers: [[235, 22, 8]] },
+      { par: 3, len: 160, water: [[92, 0, 26, 38]] },
+      { par: 4, len: 420, bend: [250, 14], bunkers: [[260, -23, 8], [405, -14, 6]] },
+      { par: 5, len: 525, bend: [280, -20], bunkers: [[290, 24, 9], [510, 14, 6]] },
+      { par: 4, len: 330, bunkers: [[205, -9, 6], [316, 14, 6]] },
+      { par: 3, len: 190, bunkers: [[177, 14, 6]] },
+      { par: 4, len: 400, bend: [240, -18], water: [[245, 41, 60, 14]] },
+      { par: 4, len: 350, bend: [210, 20], bunkers: [[217, -23, 8]] },
+      { par: 5, len: 520, water: [[415, 0, 12, 42]], bunkers: [[505, -15, 6]] },
+    ] },
+    'Frostpine': { fw: 20, style: 'winter', pack: 'more-courses', holes: [
+      { par: 4, len: 370, bend: [220, -10], bunkers: [[230, 21, 8]] },
+      { par: 4, len: 400, bunkers: [[250, -19, 8], [255, 19, 8]] },
+      { par: 3, len: 160, water: [[95, 0, 25, 38]] },
+      { par: 5, len: 515, bend: [275, 20], bunkers: [[285, -23, 9], [500, 14, 6]] },
+      { par: 4, len: 345, bend: [205, -24], bunkers: [[331, -14, 6]] },
+      { par: 3, len: 185, bunkers: [[171, 12, 6], [188, -16, 5]] },
+      { par: 4, len: 420, bend: [250, 10] },
+      { par: 4, len: 375, water: [[318, 0, 11, 40]], bunkers: [[362, 15, 6]] },
+      { par: 5, len: 535, bend: [295, -16], bunkers: [[305, 23, 9], [440, -19, 7], [520, 15, 6]] },
+      // back nine
+      { par: 4, len: 380, bend: [230, 12], bunkers: [[240, -24, 8]] },
+      { par: 4, len: 345, bunkers: [[215, 0, 7]] },
+      { par: 3, len: 170, bunkers: [[158, -14, 6], [173, 16, 5]] },
+      { par: 5, len: 530, bend: [285, -16], water: [[425, 0, 12, 42]] },
+      { par: 4, len: 410, bunkers: [[255, 24, 8]] },
+      { par: 3, len: 150, water: [[132, 36, 35, 14]] },
+      { par: 4, len: 360, bend: [215, 22], bunkers: [[222, -24, 8]] },
+      { par: 4, len: 395, bunkers: [[245, -24, 8], [380, 14, 6]] },
+      { par: 5, len: 510, bend: [270, 14], bunkers: [[280, -24, 9], [495, -14, 6]] },
     ] },
   };
   // The driving range: one wide field with target greens. Kept out of COURSES because it isn't a course to score.
@@ -372,10 +505,13 @@ const Courses = (() => {
     return Math.atan2(t[0] - b[0], t[1] - b[1]) * 180 / Math.PI;
   }
 
-  const par = name => COURSES[name].holes.reduce((s, h) => s + h.par, 0);
-  const yards = name => COURSES[name].holes.reduce((s, h) => s + h.len, 0);
+  // What you can play of a course: [first hole index, number of holes]
+  const PARTS = { full: [0, 18], front: [0, 9], back: [9, 9] };
+  const holesOf = (name, part = 'full') => COURSES[name].holes.slice(PARTS[part][0], PARTS[part][0] + PARTS[part][1]);
+  const par = (name, part) => holesOf(name, part).reduce((s, h) => s + h.par, 0);
+  const yards = (name, part) => holesOf(name, part).reduce((s, h) => s + h.len, 0);
 
-  return { COURSES, RANGE, targetSpot, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, outlines, start, shotGround,
+  return { PARTS, holesOf, COURSES, RANGE, targetSpot, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, outlines, start, shotGround,
     elevationTo, roll, rollFrom, bounceFrom, runOut, targetRun, applyShot, readPutt, putt, defaultAim, par, yards, dist };
 })();
 if (typeof module !== 'undefined') module.exports = Courses;

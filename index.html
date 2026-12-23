@@ -108,6 +108,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 .tabs button { border: 0; background: transparent; padding: 8px; font: 700 18px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .tabs button[aria-selected="true"] { background: var(--turf-2); color: var(--chalk); }
 #coursePanel { display: grid; gap: 8px; }
+#scorecard td.total { text-align: left; padding: 7px 4px; font-weight: 600; color: var(--flag); }
 .holehead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .holehead b { font: 700 28px var(--display); }
 .scroll { overflow-x: auto; }
@@ -283,6 +284,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
       </div>
       <div id="coursePanel" hidden>
         <select id="courseSel" aria-label="Course"></select>
+        <select id="partSel" aria-label="Holes to play"><option value="full">18 holes</option><option value="front">Front 9 · holes 1 to 9</option><option value="back">Back 9 · holes 10 to 18</option></select>
         <details id="players">
           <summary id="playerSummary">Players · Solo</summary>
           <p class="muted">Share one camera. Take turns after each shot or putt. Lowest total wins.</p>
@@ -381,8 +383,8 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js?v=bag1"></script>
-<script src="saves.js?v=2"></script>
-<script src="tutorial.js?v=2"></script>
+<script src="saves.js?v=3"></script>
+<script src="tutorial.js?v=3"></script>
 <script src="strikedet.js?v=green5"></script>
 <script src="overhead.js?v=move5"></script>
 <script src="swing-review.js?v=1"></script>
@@ -390,7 +392,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
-<script src="courses.js?v=seven1"></script>
+<script src="courses.js?v=ten2"></script>
 <script src="games.js?v=1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
@@ -401,12 +403,12 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   // ez-tree (MIT): realistic procedural trees with photo bark/leaf textures and wind
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
-<script src="hole3d.js?v=seven1"></script>
-<script src="view3d.js?v=seven1"></script>
+<script src="hole3d.js?v=ten2"></script>
+<script src="view3d.js?v=ten1"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
-for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : c.holes.map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)))) {
-  const s = document.createElement('script'); s.src = `holes3d/${file}.js`; s.onerror = () => s.remove(); document.head.append(s);
+for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : ['more-courses', ...c.holes.slice(0, 9).map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)]))) {
+  const s = document.createElement('script'); s.src = `holes3d/${file}.js?v=ten2`; s.onerror = () => s.remove(); document.head.append(s);
 }
 </script>
 <script>
@@ -1058,8 +1060,17 @@ function setMode(m) {
 }
 function newRound(){
   golfers.forEach(g=>{g.scores=[];g.demo=false;});
-  saves.clearProgress($('courseSel').value);
-  startHole(0);
+  saves.clearProgress(cardKey());
+  startHole(firstHole());
+}
+// Each course keeps one unfinished round per part: the plain name is the front nine (how rounds were stored before back nines).
+const part=()=>$('partSel').value,firstHole=()=>Courses.PARTS[part()][0],lastHole=()=>firstHole()+Courses.PARTS[part()][1]-1;
+const cardKey=()=>$('courseSel').value+(part()==='front'?'':'|'+part());
+const readKey=key=>{const [name,p='front']=String(key).split('|');return Object.hasOwn(Courses.COURSES,name)&&Object.hasOwn(Courses.PARTS,p)?{name,part:p}:null;};
+const partLabel=p=>p==='full'?'18 holes':p==='front'?'Front 9':'Back 9';
+function choosePart(p){
+  $('partSel').value=p;
+  for(const o of $('courseSel').options)o.textContent=`${o.value} · par ${Courses.par(o.value,p)} · ${Courses.yards(o.value,p)} yd`;
 }
 const groundOf=(name,h)=>Hole3D.ground(Courses,h,Hole3D.get(name,h.num));
 const showGroup=()=>{$('playerSummary').textContent='Players · '+(golfers.length===1?'Solo':golfers.length+' golfers');};
@@ -1067,21 +1078,21 @@ const showGroup=()=>{$('playerSummary').textContent='Players · '+(golfers.lengt
 function openCourse(name){
   discardPending();handoff=null;
   $('courseSel').value=name;
-  if(resumeRound(name,saves.player.progress[name]))return;
+  if(resumeRound(name,saves.player.progress[cardKey()]))return;
   if(golfers.length===1)golfers=[{name:me(),scores:[]}];
   showGroup();newRound();
 }
 function saveRound(){
   const near=v=>Math.round(v*100)/100;
-  saves.saveProgress(round.course,{i:round.i,active:handoff??activePlayer,golfers:golfers.map(g=>({name:g.name,scores:g.scores,demo:!!g.demo,
+  saves.saveProgress(cardKey(),{i:round.i,active:handoff??activePlayer,golfers:golfers.map(g=>({name:g.name,scores:g.scores,demo:!!g.demo,
     state:{ball:g.state.ball,lie:g.state.lie,strokes:g.state.strokes,done:g.state.done,
       shots:g.state.shots.map(s=>({from:s.from,rest:s.rest,penalty:s.penalty,holed:!!s.holed,pts:s.pts.map(p=>p.map(near))}))}}))});
 }
 function resumeRound(name,snap){
-  const holes=Courses.COURSES[name].holes,point=(p,n=2)=>Array.isArray(p)&&p.length>=n&&p.every(Number.isFinite);
-  const good=snap&&Number.isInteger(snap.i)&&holes[snap.i]&&Array.isArray(snap.golfers)&&snap.golfers.length>=1&&snap.golfers.length<=4&&snap.golfers.every(g=>{
+  const point=(p,n=2)=>Array.isArray(p)&&p.length>=n&&p.every(Number.isFinite);
+  const good=snap&&Number.isInteger(snap.i)&&snap.i>=firstHole()&&snap.i<=lastHole()&&Array.isArray(snap.golfers)&&snap.golfers.length>=1&&snap.golfers.length<=4&&snap.golfers.every(g=>{
     const s=g?.state;
-    return typeof g?.name==='string'&&Array.isArray(g.scores)&&g.scores.length===snap.i+(s?.done?1:0)&&g.scores.every(n=>Number.isInteger(n)&&n>0)
+    return typeof g?.name==='string'&&Array.isArray(g.scores)&&g.scores.length===snap.i-firstHole()+(s?.done?1:0)&&g.scores.every(n=>Number.isInteger(n)&&n>0)
       &&s&&point(s.ball)&&Object.hasOwn(Courses.LIE_SPEED,s.lie)&&Number.isInteger(s.strokes)&&s.strokes>=0&&Array.isArray(s.shots)
       &&s.shots.every(x=>x&&point(x.from)&&point(x.rest)&&Array.isArray(x.pts)&&x.pts.length>1&&x.pts.every(p=>point(p,3))&&Number.isInteger(x.penalty));
   });
@@ -1094,6 +1105,7 @@ function resumeRound(name,snap){
   showGroup();
   activate(golfers[snap.active]?snap.active:0);
   if(!round.done)updateHole('Round resumed');
+  saveRound();                                                     // also remembers this as the latest round
   return true;
 }
 function startHole(i){
@@ -1104,7 +1116,7 @@ function startHole(i){
     g.state=Courses.start(name,i,ground);g.state.i=i;
   }
   activate(0);
-  if(i)saveRound();
+  if(i>firstHole())saveRound();
 }
 function activate(index){
   activePlayer=index;
@@ -1119,17 +1131,16 @@ function advanceTurn(){
   activate(next);
 }
 function afterStroke(msg){
-  if(round.done)scores[round.i]=round.strokes;
+  if(round.done)scores[round.i-firstHole()]=round.strokes;
   for(let offset=1;offset<golfers.length;offset++){
     const next=(activePlayer+offset)%golfers.length;
     if(!golfers[next].state.done){handoff=next;break;}
   }
   if(handoff===null&&!round.done)autoClub();
   updateHole(msg);
-  const holes=Courses.COURSES[round.course].holes;
-  if(round.i<holes.length-1||!golfers.every(g=>g.state.done))return saveRound();
-  saves.clearProgress(round.course);
-  const counted=golfers.filter(g=>!g.demo),n=counted.length?saves.addRound(round.course,Courses.par(round.course),counted):0;
+  if(round.i<lastHole()||!golfers.every(g=>g.state.done))return saveRound();
+  saves.clearProgress(cardKey());
+  const counted=golfers.filter(g=>!g.demo),n=counted.length?saves.addRound(round.course,Courses.par(round.course,part()),counted,part()):0;
   $('holeMsg').append(n?' Round saved.':counted.length?'':' Rounds with demo swings aren’t saved to your record.');
 }
 function bindPlayers(){
@@ -1183,7 +1194,7 @@ const scoreName = d => ({ '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: '
 function updateHole(msg) {
   $('clubSuggest').hidden=true;
   recommendClub();
-  const h = round.h, last = round.i === Courses.COURSES[round.course].holes.length - 1;
+  const h = round.h, last = round.i === lastHole();
   const d3 = Hole3D.get(round.course, h.num);
   $('holeTitle').textContent = 'Hole ' + h.num + (d3?.name ? ' · ' + d3.name : '');
   $('holeGuide').textContent = d3?.guide || ''; $('holeGuide').hidden = !d3?.guide;
@@ -1223,34 +1234,30 @@ function updateHole(msg) {
 }
 
 function drawScorecard() {
-  const holes = Courses.COURSES[round.course].holes, t = $('scorecard');
+  const t = $('scorecard'), first = firstHole(), all = Courses.holesOf(round.course, part()), multi = golfers.length > 1;
   t.textContent = '';
+  const sum = a => a.reduce((x, y) => x + y, 0), relative = n => n === 0 ? 'E' : (n > 0 ? '+' : '') + n;
   const row = (label, cells, cls = () => '') => {
     const tr = t.insertRow(), th = document.createElement('th'); th.textContent = label; tr.append(th);
     cells.forEach((v, i) => { const td = tr.insertCell(); td.textContent = v ?? ''; td.className = cls(i); });
+    return tr;
   };
-  if(golfers.length>1){
-    row('Hole',[...holes.map((_,i)=>i+1),'Tot','±'],i=>i===round.i?'cur':'');
-    row('Par',[...holes.map(h=>h.par),Courses.par(round.course),'']);
-    golfers.forEach((g,j)=>{
-      const played=g.scores.length;
-      const total=g.scores.reduce((a,b)=>a+b,0);
-      const delta=total-holes.slice(0,played).reduce((a,h)=>a+h.par,0);
-      row(g.name,[...holes.map((_,i)=>g.scores[i]),played?total:'',played?(delta>0?'+'+delta:delta||'E'):'']);
-      if(j===activePlayer)t.rows[t.rows.length-1].className='active';
+  // 18 holes stack as two nines, Out and In
+  for (let from = 0; from < all.length; from += 9) {
+    const holes = all.slice(from, from + 9), on = i => first + from + i;
+    row('Hole', [...holes.map((_, i) => on(i) + 1), all.length === 9 ? 'Tot' : from ? 'In' : 'Out', ...(multi ? ['±'] : [])], i => i < 9 && on(i) === round.i ? 'cur' : '');
+    row('Par', [...holes.map(h => h.par), sum(holes.map(h => h.par)), ...(multi ? [''] : [])]);
+    golfers.forEach((g, j) => {
+      const got = g.scores.slice(from, from + 9), over = got.map((n, i) => n - holes[i].par), none = !got.length;
+      const tr = row(g.name, [...holes.map((_, i) => got[i]), none ? '' : sum(got), ...(multi ? [none ? '' : relative(sum(over))] : [])],
+        i => multi || over[i] === undefined ? '' : over[i] < 0 ? 'under' : over[i] > 0 ? 'over' : '');
+      if (multi && j === activePlayer) tr.className = 'active';
+      if (!multi && !none) row('±', [...holes.map((_, i) => over[i] === undefined ? null : relative(over[i])), relative(sum(over))]);
     });
-    return;
   }
-  const played = scores.filter(s => s != null);
-  const parPlayed = holes.reduce((s, h, i) => s + (scores[i] != null ? h.par : 0), 0);
-  row('Hole', [...holes.map((_, i) => i + 1), 'Tot'], i => i === round.i ? 'cur' : '');
-  row('Par', [...holes.map(h => h.par), Courses.par(round.course)]);
-  row(golfers[0].name, [...holes.map((_, i) => scores[i]), played.length ? played.reduce((a, b) => a + b, 0) : ''],
-    i => i < holes.length && scores[i] != null ? (scores[i] < holes[i].par ? 'under' : scores[i] > holes[i].par ? 'over' : '') : '');
-  if (played.length) {
-    const d = played.reduce((a, b) => a + b, 0) - parPlayed;
-    const relative = n => n === 0 ? 'E' : (n > 0 ? '+' : '') + n;
-    row('±', [...holes.map((h,i) => scores[i] == null ? null : relative(scores[i]-h.par)), relative(d)]);
+  if (all.length === 18 && golfers.some(g => g.scores.length)) {
+    const td = t.insertRow().insertCell(); td.colSpan = multi ? 12 : 11; td.className = 'total';
+    td.textContent = 'Total · ' + golfers.map(g => (multi ? g.name + ' ' : '') + `${sum(g.scores)} (${relative(sum(g.scores) - sum(all.slice(0, g.scores.length).map(h => h.par)))})`).join(' · ');
   }
 }
 
@@ -1267,10 +1274,10 @@ function drawHole(prog) {
   const circle = (p, r, fill) => { const [a, b] = P(p); ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(a, b, r * s, 0, 7); ctx.fill(); };
   const sample = (a0, a1) => { const out = []; for (let a = a0; a < a1; a += 8) out.push(Courses.fromLocal(h, a, 0)); out.push(Courses.fromLocal(h, a1, 0)); return out; };
 
-  const dry = h.style === 'desert';
-  ctx.fillStyle = dry ? '#5b3524' : '#0c1f13'; ctx.fillRect(0, 0, W, H);        // trees or open desert
+  const [wild, rough] = { desert: ['#5b3524', '#8a5a3c'], tropical: ['#10566e', '#7d8a4e'], autumn: ['#3a2313', '#6b4a22'], winter: ['#3b4c56', '#5d727c'] }[h.style] || ['#0c1f13', '#1f4029'];
+  ctx.fillStyle = wild; ctx.fillRect(0, 0, W, H);        // beyond the rough
   ctx.lineJoin = ctx.lineCap = 'round';
-  poly(sample(0, h.len)); ctx.strokeStyle = dry ? '#8a5a3c' : '#1f4029'; ctx.lineWidth = 2 * R * s; ctx.stroke();   // rough
+  poly(sample(0, h.len)); ctx.strokeStyle = rough; ctx.lineWidth = 2 * R * s; ctx.stroke();   // rough
   const shape = Courses.outlines(h);
   if (shape.fairway.length) { poly(shape.fairway, true); ctx.strokeStyle = '#276035'; ctx.lineWidth = 5 * s; ctx.stroke(); ctx.fillStyle = '#2f6b3d'; ctx.fill(); }  // fairway + first cut
   for (const [a, o, hl, hw] of h.water) {
@@ -1346,13 +1353,16 @@ function bindFullscreen(){
     }
   });
 }
+function showLast() { const was = readKey(saves.player.last); if (was) $('courseSel').value = was.name; choosePart(was ? was.part : 'full'); }
 function bindCourse() {
   bindFullscreen();bindPlayers();
-  for (const name of Object.keys(Courses.COURSES)) $('courseSel').add(new Option(`${name} · par ${Courses.par(name)} · ${Courses.yards(name)} yd`, name));
+  for (const name of Object.keys(Courses.COURSES)) $('courseSel').add(new Option(name, name));
+  choosePart('full');
+  $('partSel').onchange = () => { choosePart(part()); openCourse($('courseSel').value); };
   $('tabRange').onclick = () => openRange(false);
   $('tabGames').onclick = () => openRange(true);
   $('tabCourse').onclick = () => setMode('course');
-  if (Object.hasOwn(Courses.COURSES, saves.player.last)) $('courseSel').value = saves.player.last;
+  showLast();
   $('courseSel').onchange = () => openCourse($('courseSel').value);
   $('aimL').onclick = () => { aim -= 2; drawRange(); };
   $('aimR').onclick = () => { aim += 2; drawRange(); };
@@ -1364,8 +1374,7 @@ function bindCourse() {
   $('nextHole').onclick = () => {
     if(handoff!==null){advanceTurn();return;}
     if(!golfers.every(g=>g.state.done))return;
-    const n = Courses.COURSES[round.course].holes.length;
-    round.i + 1 < n ? startHole(round.i + 1) : newRound();
+    round.i < lastHole() ? startHole(round.i + 1) : newRound();
   };
   $('club').addEventListener('change', () => {
     $('clubSuggest').hidden=true;
@@ -1696,9 +1705,9 @@ function playerChanged() {
   const who = $('who'), p = saves.player;
   who.textContent = ''; $('playerBtn').textContent = saves.signedIn ? p.name : 'Sign in';
   if (saves.signedIn) {
-    const going = Object.keys(p.progress).filter(c => Object.hasOwn(Courses.COURSES, c));
+    const going = Object.keys(p.progress).filter(readKey), at = readKey(going.includes(p.last) ? p.last : going[0]);
     who.append(make('div', { className: 'row', style: 'justify-content:space-between' }, make('h2', { textContent: 'Hi, ' + p.name, style: 'text-transform:none' }), make('button', { textContent: 'Saves and players', onclick: showSaves })));
-    if (going.length) who.append(make('p', { className: 'muted', style: 'margin:0', textContent: 'Round in progress: ' + (going.includes(p.last) ? p.last : going[0]) + '. Open Course to carry on.' }));
+    if (going.length) who.append(make('p', { className: 'muted', style: 'margin:0', textContent: `Round in progress: ${at.name}, ${partLabel(at.part).toLowerCase()}. Open Course to carry on.` }));
   } else {
     who.append(make('h2', { textContent: 'Who’s playing?', style: 'text-transform:none' }));
     if (saves.names.length) who.append(make('div', { className: 'row' }, ...saves.names.map(n => make('button', { textContent: n, onclick: () => signIn(n) }))));
@@ -1710,7 +1719,7 @@ function playerChanged() {
   for (const id in PERSONAL) { setPersonal(id); $(id).oninput(); }
   practice.shots = []; setPractice('free');
   round = null; handoff = null; golfers = [{ name: me(), scores: [] }]; $('roster').firstChild.value = saves.signedIn ? me() : '';
-  if (Object.hasOwn(Courses.COURSES, p.last)) $('courseSel').value = p.last;
+  showLast();
   if (mode === 'course') openCourse($('courseSel').value);
 }
 function showSaves() {
@@ -1721,14 +1730,15 @@ function showSaves() {
   if (saves.signedIn) {
     d.append(make('h3', { textContent: 'Rounds' }));
     if (p.rounds.length) {
-      const best = new Map(); for (const r of p.rounds) if (r.scores.length === Courses.COURSES[r.course]?.holes.length && !(totalOf(best.get(r.course) || { scores: [999] }) <= totalOf(r))) best.set(r.course, r);
+      const best = new Map(); const cardOf = r => `${r.course} · ${partLabel(r.part)}`;
+      for (const r of p.rounds) if (r.scores.length === Courses.PARTS[r.part][1] && !(totalOf(best.get(cardOf(r)) || { scores: [999] }) <= totalOf(r))) best.set(cardOf(r), r);
       const t = make('table', { className: 'data' }); row(t, ['Course', 'Played', 'Best', 'Last'], 'th');
-      for (const c of new Set(p.rounds.map(r => r.course).reverse())) {
-        const all = p.rounds.filter(r => r.course === c), show = r => r ? `${totalOf(r)} (${relPar(totalOf(r) - r.par)})` : '–';
+      for (const c of new Set(p.rounds.map(cardOf).reverse())) {
+        const all = p.rounds.filter(r => cardOf(r) === c), show = r => r ? `${totalOf(r)} (${relPar(totalOf(r) - r.par)})` : '–';
         row(t, [c, all.length, show(best.get(c)), show(all.at(-1))]);
       }
       d.append(t);
-    } else d.append(make('p', { className: 'muted', textContent: 'Finish nine holes and your score shows up here, with your best on each course.' }));
+    } else d.append(make('p', { className: 'muted', textContent: 'Finish a round and your score shows up here, with your best on each course.' }));
     d.append(make('h3', { textContent: 'Your distances' }));
     if (p.shots.length) {
       const t = make('table', { className: 'data' }); row(t, ['Club', 'Shots', 'Carry', 'Best', 'Offline'], 'th');
