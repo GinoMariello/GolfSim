@@ -2,12 +2,13 @@
 // Sound.wake() must run from a tap or click (browsers block sound before one). Everything is a no-op while muted.
 const Sound = (() => {
   const KEY = 'mr-sound';
-  let ctx = null, out = null, noise = null, bed = null, style = '', timer = 0, muted = false;
-  try { muted = localStorage.getItem(KEY) === 'off'; } catch {}
+  let ctx = null, out = null, noise = null, bed = null, style = '', timer = 0, muted = false, vol = null, volume = 1, nature = true;
+  try { muted = localStorage.getItem(KEY) === 'off'; nature = localStorage.getItem('mr-nature') !== 'off'; const v = parseFloat(localStorage.getItem('mr-volume')); if (v >= 0 && v <= 1) volume = v; } catch {}
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
   function attach(context) {                                         // also used with an OfflineAudioContext by the test
     ctx = context; bed = null;
-    out = ctx.createDynamicsCompressor(); const vol = ctx.createGain(); vol.gain.value = 0.8; out.connect(vol).connect(ctx.destination);
+    out = ctx.createDynamicsCompressor(); vol = ctx.createGain(); vol.gain.value = 0.8 * volume; out.connect(vol).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
@@ -57,12 +58,16 @@ const Sound = (() => {
   function wake() {
     if (muted) return;
     try { if (!ctx) attach(new (window.AudioContext || window.webkitAudioContext)()); ctx.resume(); } catch { return; }
-    if (!bed) { startBed(); birds(); }
+    if (!bed && nature) { startBed(); birds(); }
   }
   return {
     FX, attach, play, wake,
     get muted() { return muted; },
-    set muted(on) { muted = on; try { localStorage.setItem(KEY, on ? 'off' : 'on'); } catch {} if (on) ctx?.suspend(); else wake(); },
+    set muted(on) { muted = on; keep(KEY, on ? 'off' : 'on'); if (on) ctx?.suspend(); else wake(); },
+    get volume() { return volume; },
+    set volume(v) { volume = v; keep('mr-volume', v); if (vol) vol.gain.value = 0.8 * v; },
+    get nature() { return nature; },                                 // birds, breeze and surf
+    set nature(on) { nature = on; keep('mr-nature', on ? 'on' : 'off'); if (on) wake(); else { clearTimeout(timer); bed?.stop(); bed = null; } },
     scene(s) { if (s === style) return; style = s; if (bed) { bed.stop(); startBed(); birds(); } },
     pause(hidden) { if (hidden) ctx?.suspend(); else if (ctx && !muted) ctx.resume(); },
     // Which sounds a shot makes, and when: [[0..1 through the flight, name], ...]. h and lieAt come from Courses.

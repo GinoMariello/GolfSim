@@ -170,7 +170,15 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 .sheet h2 {font-size:28px;color:var(--chalk);text-transform:none;letter-spacing:.02em}
 .sheet h3 {font:700 20px var(--display);letter-spacing:.02em;margin:20px 0 6px}
 .sheet p {margin:6px 0;max-width:62ch}
-.sheet .head {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet fieldset {border:0;margin:0;padding:0}
+.sheet .opt {display:flex;gap:12px;align-items:center;min-height:44px;padding:8px 0;cursor:pointer}
+.sheet .opt + .opt {border-top:1px solid var(--line)}
+.sheet .pick {justify-content:space-between}
+.sheet .pick select {flex:none;max-width:48%}
+.sheet .knob {margin:12px 0}
+.sheet .opt input {width:22px;height:22px;margin:0;flex:none;accent-color:var(--flag)}
+.sheet .opt b, .sheet .opt span {display:block}
+.sheet .head {position:sticky;top:-18px;z-index:1;margin:-18px -18px 0;padding:18px 18px 10px;background:var(--turf);display:flex;justify-content:space-between;align-items:center;gap:10px}
 .tutorial svg {display:block;width:100%;height:auto;background:var(--bay);border-radius:10px;margin-bottom:14px;font:600 14px var(--body)}
 .tutorial h2:focus {outline:none}
 .tutorial [data-x=text] {min-height:6em;font-size:16px}
@@ -223,7 +231,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
       <label class="row"><input type="checkbox" id="shareSwing"> Share full camera swing replays with the range</label>
     </details>
   </div>
-  <button id="helpSetup">How to play</button>
+  <div class="row"><button id="helpSetup">How to play</button><button id="settingsSetup">Settings</button></div>
   <details class="card" id="moreOptions">
     <summary>More options</summary>
     <div class="roles">
@@ -265,7 +273,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   </div>
   <div class="side">
     <div class="card">
-      <div class="row" id="topRow"><button id="playerBtn"></button><button id="soundBtn" aria-pressed="true">Sound on</button><button id="helpBtn">How to play</button></div>
+      <div class="row" id="topRow"><button id="playerBtn"></button><button id="settingsBtn">Settings</button><button id="helpBtn">How to play</button></div>
       <div class="tabs" role="tablist">
         <button role="tab" id="tabRange" aria-selected="true">Range</button>
         <button role="tab" id="tabGames" aria-selected="false">Games</button>
@@ -394,7 +402,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
 <script src="courses.js?v=look2"></script>
 <script src="games.js?v=1"></script>
-<script src="sound.js?v=1"></script>
+<script src="sound.js?v=2"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
@@ -405,7 +413,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
 <script src="hole3d.js?v=look2"></script>
-<script src="view3d.js?v=near2"></script>
+<script src="view3d.js?v=gfx1"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : ['more-courses', ...c.holes.slice(0, 9).map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)]))) {
@@ -416,6 +424,17 @@ for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) =
 const $ = id => document.getElementById(id);
 const PREFIX = 'matrange-v1-';
 const knob = id => +$(id).value;
+// Settings kept for this device, not per player. pref returns a saved choice if it is one we know, otherwise the first.
+const pref = (k, choices) => { let v; try { v = localStorage.getItem('mr-' + k); } catch {} return choices.includes(v) ? v : choices[0]; };
+const keep = (k, v) => { try { localStorage.setItem('mr-' + k, v); } catch {} };
+const GRAPHICS = { high: ['High', 'Real grass blades, sharp shadows and full trees.'], medium: ['Medium', 'Less grass and softer shadows. Try this if 3D stutters.'], low: ['Low', 'No grass blades or shadows. Fastest, and easiest on the battery.'] };
+const PACE = { normal: 1.4, real: 1, fast: 3 };                                   // times real speed
+let graphics, camMode, pace, aimOn;
+const setGraphics = v => { graphics = v; keep('graphics', v); View3D.setQuality(v); };
+const setCam = v => { camMode = v; keep('cam', v); View3D.setCamMode(v); $('camToggle').textContent = v === 'landing' ? 'Cam: Landing' : 'Cam: Behind'; };
+const setPace = v => { pace = v; keep('pace', v); };
+const setAimLine = on => { aimOn = on; keep('aimline', on ? 'on' : 'off'); View3D.setAimLine(on); };
+setGraphics(pref('graphics', Object.keys(GRAPHICS))); setCam(pref('cam', ['behind', 'landing'])); setPace(pref('pace', Object.keys(PACE))); setAimLine(pref('aimline', ['on', 'off']) === 'on');
 const saves = Saves.open({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) });
 const me = () => saves.signedIn ? saves.player.name : 'You';
 // Range: wind is relative to the shot line. Course: it's fixed to the hole (0 = toward the green), so it's turned into the shot frame by the aim.
@@ -1410,28 +1429,21 @@ function bindCourse() {
     if (p) { aim = Math.atan2(p[0] - round.ball[0], p[1] - round.ball[1]) * 180 / Math.PI; drawRange(); }
   });
   // shot camera style: stay behind the golfer, or cut to the side of the landing area
-  let camMode = 'behind'; try { camMode = localStorage.getItem('mr-cam') || 'behind'; } catch {}
-  const showCam = () => { $('camToggle').textContent = camMode === 'landing' ? 'Cam: Landing' : 'Cam: Behind'; };
-  showCam();
-  $('camToggle').onclick = () => {
-    camMode = camMode === 'landing' ? 'behind' : 'landing'; showCam();
-    try { localStorage.setItem('mr-cam', camMode); } catch {}
-    View3D.setCamMode(camMode);
-  };
+  $('camToggle').onclick = () => setCam(camMode === 'landing' ? 'behind' : 'landing');
   $('viewToggle').onclick = () => {
     if (!use3d && !window.THREE) { $(mode === 'range' ? 'practiceMsg' : 'holeMsg').textContent = '3D is still loading or needs an internet connection. Try again in a moment.'; return; }
-    try { localStorage.setItem('mr-view', use3d ? '2d' : '3d'); } catch {}
+    keep('view', use3d ? '2d' : '3d');
     if (use3d) { use3d = false; drawRange(); } else open3d();
   };
   const open3d = () => {
-    if (!view3dReady) { View3D.init($('range3d'), () => drawRange()); View3D.setCamMode(camMode); view3dReady = true; }
+    if (!view3dReady) { View3D.init($('range3d'), () => drawRange()); view3dReady = true; }
     use3d = true; drawRange();
   };
   // 3D is the default view; the map shows until it has loaded. A phone that is also the live camera starts on the map, so 3D can't slow the tracking.
   const auto3d = () => {
-    let saved = null; try { saved = localStorage.getItem('mr-view'); } catch {}
+    const saved = pref('view', ['auto', '3d', '2d']);
     const tracking = $('hostCam').checked && !$('movie').files.length;
-    if (use3d || !window.THREE || (saved ? saved !== '3d' : tracking)) return;
+    if (use3d || !window.THREE || (saved === 'auto' ? tracking : saved === '2d')) return;
     try { open3d(); } catch (e) { use3d = false; console.warn('3D unavailable, staying on the map', e); drawRange(); }
   };
   if (window.THREE) setTimeout(auto3d); else addEventListener('three-ready', auto3d, { once: true });
@@ -1459,7 +1471,7 @@ function showNumbers() {
 
 function animate(ms) {
   cancelAnimationFrame(anim);
-  // play at 1.4× real time: every shot point is 0.05 s of flight, bounce or roll
+  // Shot speed is in Settings (normal: 1.4× real time). Every shot point is 0.05 s of flight, bounce or roll
   const sh = mode === 'course' ? round?.shots.at(-1) : practice.st.shots[0];
   const secs = sh ? sh.pts.length * 0.05 : shot.time;
   let cues = [];
@@ -1467,7 +1479,7 @@ function animate(ms) {
     const h = mode === 'course' ? round.h : practice.st.h, under = mode === 'course' && round.done && round.strokes < h.par;
     cues = Sound.cues(sh, $('club').value, h, Courses.lieAt); if (under) cues.push([1, 'applause']);
   }
-  const start = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms || Math.min(9000, secs / 1.4 * 1000);
+  const start = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms || Math.min(9000, secs / 1.4 * 1000) * 1.4 / PACE[pace];
   const tick = now => {
     const at = dur ? Math.min(1, (now - start) / dur) : 1; drawRange(at);
     while (cues.length && cues[0][0] <= at) Sound.play(cues.shift()[1]);
@@ -1803,11 +1815,54 @@ async function backup() {
   const a = make('a', { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
 }
 $('playerBtn').onclick = showSaves;
-const showSound = () => { $('soundBtn').textContent = Sound.muted ? 'Sound off' : 'Sound on'; $('soundBtn').setAttribute('aria-pressed', !Sound.muted); };
-$('soundBtn').onclick = () => { Sound.muted = !Sound.muted; showSound(); };
+// ---------- settings page ----------
+function showSettings() {
+  const d = make('dialog', { className: 'sheet' }); d.setAttribute('aria-labelledby', 'setTitle'); d.onclose = () => d.remove();
+  const words = (title, text) => make('div', {}, make('b', { textContent: title }), make('span', { className: 'muted', textContent: text }));
+  const opt = (input, title, text) => make('label', { className: 'opt' }, input, words(title, text));
+  const check = (title, text, checked, set) => opt(make('input', { type: 'checkbox', checked, onchange: e => set(e.target.checked) }), title, text);
+  const pick = (title, text, options, value, set) => {
+    const sel = make('select', { onchange: () => set(sel.value) }, ...Object.entries(options).map(([v, t]) => new Option(t, v))); sel.value = value;
+    return make('label', { className: 'opt pick' }, words(title, text), sel);
+  };
+  const slide = (title, min, max, step, value, show, set) => {
+    const out = make('output', { textContent: show(value) }), el = make('input', { type: 'range', min, max, step, value, oninput: () => { out.textContent = show(el.value); set(+el.value); } });
+    return make('label', { className: 'knob' }, title + ' ', out, el);
+  };
+  const setView = v => {
+    keep('view', v);
+    if (v !== 'auto' && !$('host').hidden && use3d !== (v === '3d')) $('viewToggle').click();
+  };
+  const levels = make('fieldset', {}, ...Object.entries(GRAPHICS).map(([id, [title, text]]) => opt(make('input', { type: 'radio', name: 'graphics', value: id, checked: id === graphics, onchange: () => setGraphics(id) }), title, text)));
+  levels.setAttribute('aria-label', '3D graphics');
+  d.append(make('div', { className: 'head' }, make('h2', { id: 'setTitle', textContent: 'Settings' }), make('button', { textContent: 'Close', onclick: () => d.close() })));
+  if (!$('host').hidden) {                                    // the same controls as on the range, so both always agree
+    const knobSet = id => v => { $(id).value = v; $(id).oninput(); };
+    d.append(make('h3', { textContent: 'Golfer and weather' }),
+      pick('Golfer', 'Saved for ' + (saves.signedIn ? saves.player.name : 'this device') + '.', { right: 'Right-handed', left: 'Left-handed' }, $('kHand').value, knobSet('kHand')),
+      slide('Your speed vs average', 60, 140, 1, $('kSpeedPct').value, v => v + '%', knobSet('kSpeedPct')),
+      slide('Wind speed', 0, 40, 1, $('kWindMph').value, v => v + ' mph', knobSet('kWindMph')));
+  }
+  d.append(make('h3', { textContent: 'View' }),
+    pick('Open in', 'Automatic is 3D, or the map if this device is also filming.', { auto: 'Automatic', '3d': '3D', '2d': '2D map' }, pref('view', ['auto', '3d', '2d']), setView),
+    pick('Shot camera', 'Where you watch the ball from in 3D.', { behind: 'Behind the ball', landing: 'Landing area' }, camMode, setCam),
+    pick('Shot speed', 'How quickly each shot plays out.', { normal: 'Normal', real: 'Real time', fast: 'Fast' }, pace, setPace),
+    check('Aim line', 'The dashed line to your target in 3D.', aimOn, setAimLine),
+    make('h3', { textContent: '3D graphics' }), levels,
+    make('h3', { textContent: 'Sound' }),
+    check('Sound', 'Everything: ball strikes, landings, applause and nature.', !Sound.muted, on => { Sound.muted = !on; }),
+    check('Nature sounds', 'Birds, breeze and surf in the background.', Sound.nature, on => { Sound.nature = on; }),
+    slide('Volume', 0, 100, 5, Math.round(Sound.volume * 100), v => v + '%', v => { Sound.volume = v / 100; }),
+    make('div', { className: 'row', style: 'margin-top:16px' }, make('button', { textContent: 'Reset view, graphics and sound', onclick: () => {
+      keep('view', 'auto'); setCam('behind'); setPace('normal'); setAimLine(true); setGraphics('high'); Sound.muted = false; Sound.nature = true; Sound.volume = 1;
+      d.close(); showSettings();
+    } })));
+  d.querySelector('input[max="100"]').onchange = () => { Sound.wake(); Sound.play('iron'); };      // hear the new volume
+  document.body.append(d); d.showModal();
+}
+$('settingsBtn').onclick = $('settingsSetup').onclick = showSettings;
 addEventListener('click', Sound.wake);                                            // browsers allow sound only after a tap
 document.addEventListener('visibilitychange', () => Sound.pause(document.hidden));
-showSound();
 $('helpBtn').onclick = $('helpSetup').onclick = teach;
 playerChanged();
 

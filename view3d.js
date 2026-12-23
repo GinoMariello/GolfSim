@@ -14,7 +14,13 @@ const View3D = (() => {
   let birds = [], lieTex = null, skyLight = null, peg, blob, leafTex, barkTex, pmrem; const foliage = {};
   let leafAtlas = null, photoBark = null, assetsReady = false, ezTemplates = null, treeLOD = null, grassModel = null;
   const EZ_ASSETS = 'https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/src/app/public/';   // MIT, from the ez-tree package
-  const LOD_YD = 140;   // full 3D trees within this distance of the camera, billboard pictures beyond   // CC0 photo textures from textures/ (see CREDITS.txt)
+  // Graphics levels (Settings). ratio: sharpness cap; shadow: shadow map size, 0 = none; trees: yards of full 3D trees, pictures beyond; blades: share of grass blades; mirror: ponds reflect trees, not just sky
+  const LEVELS = {
+    high: { ratio: 2, shadow: 4096, trees: 140, blades: 1, mirror: true },
+    medium: { ratio: 1.5, shadow: 2048, trees: 80, blades: 0.4, mirror: true },
+    low: { ratio: 1, shadow: 0, trees: 35, blades: 0, mirror: false },
+  };
+  let Q = LEVELS.high, showAim = true;   // CC0 photo textures from textures/ (see CREDITS.txt)
 
   // Leaf cards light like one round crown instead of hundreds of separate flat cards (which go black on the shaded side).
   function roundCrown(s) {
@@ -396,7 +402,7 @@ const View3D = (() => {
     const n = new Map();
     for (const it of treeLOD.items) {
       const m = treeLOD.meshes.get(it.tpl), c = n.get(it.tpl) || { f: 0, b: 0 }; n.set(it.tpl, c);
-      if (Math.hypot(it.x - cx, it.y - cy) < LOD_YD) { m.br.setMatrixAt(c.f, it.full); m.lv.setColorAt(c.f, it.tint); m.lv.setMatrixAt(c.f++, it.full); }
+      if (Math.hypot(it.x - cx, it.y - cy) < Q.trees) { m.br.setMatrixAt(c.f, it.full); m.lv.setColorAt(c.f, it.tint); m.lv.setMatrixAt(c.f++, it.full); }
       else { m.bb.setColorAt(c.b, it.tint); m.bb.setMatrixAt(c.b++, it.card); }
     }
     for (const [tpl, m] of treeLOD.meshes) {
@@ -448,11 +454,21 @@ const View3D = (() => {
     a.needsUpdate = true; m.geometry.setDrawRange(0, n > 1 ? (n - 1) * 6 : 0);
   }
 
+  function applyQuality() {
+    const sun = scene.getObjectByName('sun'), size = Math.min(Q.shadow, renderer.capabilities.maxTextureSize);
+    renderer.setPixelRatio(Math.min(Q.ratio, devicePixelRatio || 1));
+    sun.castShadow = size > 0;
+    if (size !== sun.shadow.mapSize.x) { sun.shadow.map?.dispose(); sun.shadow.map = null; if (size) sun.shadow.mapSize.set(size, size); }
+    if (treeLOD) treeLOD.at = null;                 // sort trees into models and pictures again
+    if (field) field.fieldAt.value.set(1e6, 1e6);   // plain turf until blades are planted
+    bladesAt = null; thin = 1; slowTime = slowFrames = 0;
+  }
+  function setQuality(name) { Q = LEVELS[name] || LEVELS.high; if (renderer) applyQuality(); }
+
   function init(canvas, onReady) {
     const THREE = T();
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     sunView.value = new THREE.Vector3(0, 1, 0); naturalGreens();
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Like a phone photo: colors stay true, only the brightest parts roll off, shadows keep a little haze. (Film curves turn grass neon.)
     THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
@@ -462,10 +478,8 @@ const View3D = (() => {
     camera = new THREE.PerspectiveCamera(50, 1, 0.3, 4000);
     const hemi = new THREE.HemisphereLight(0xdfeeff, 0x3a5a2f, 1); hemi.name = 'hemi'; scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.name = 'sun';
-    sun.castShadow = true;
-    const ms = renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
-    sun.shadow.mapSize.set(ms, ms); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.intensity = 0.8;
-    scene.add(sun, sun.target);
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4; sun.shadow.intensity = 0.8;
+    scene.add(sun, sun.target); applyQuality();
     // sky dome: horizon-to-zenith gradient, sun disc and glow, and slowly drifting clouds
     sky = new THREE.Mesh(new THREE.SphereGeometry(2500, 48, 24), new THREE.ShaderMaterial({
       uniforms: {
@@ -740,6 +754,7 @@ const View3D = (() => {
     const look = new THREE.Vector3(); camera.getWorldDirection(look).add(camera.position);
     const w = Math.max(256, renderer.domElement.width >> 1), ht = Math.max(256, renderer.domElement.height >> 1);
     waters.forEach(wa => wa.mesh.visible = false); if (blades) blades.visible = false;       // too fine to see in a reflection
+    group.visible = Q.mirror;
     renderer.shadowMap.autoUpdate = false;
     const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
     renderer.setClearColor(scene.fog.color, 1);                                   // nothing to mirror → hazy sky, not black
@@ -760,6 +775,7 @@ const View3D = (() => {
     renderer.shadowMap.autoUpdate = true;
     waters.forEach(wa => wa.mesh.visible = true);
     if (blades) blades.visible = true;
+    group.visible = true;
   }
 
   // Fallback scenery for holes nobody has dressed yet.
@@ -1307,7 +1323,7 @@ const View3D = (() => {
         }
         setLine(aimLine,line);setLine(targetRing,ring);
       }
-      aimLine.visible=targetRing.visible=true;
+      aimLine.visible=showAim;targetRing.visible=true;
     } else aimLine.visible=targetRing.visible=false;
 
     // camera: behind the ball looking down the aim line; holds still and tracks the ball during a shot
@@ -1370,8 +1386,8 @@ const View3D = (() => {
     // grass where the camera is looking, a waving flag, then reflections and the frame
     field.ballAt.value.set(ball.position.x, ball.visible ? ball.scale.x * BALL_R * 0.6 : -1, ball.position.z);
     if (animating && wasAnimating && dt < 0.1) { slowTime += dt; if (++slowFrames === 45) { if (slowTime / 45 > 1 / 40 && thin > 0.2) thin /= 2; slowTime = slowFrames = 0; } }
-    blades.geometry.setDrawRange(0, 3 * Math.floor(blades.geometry.attributes.position.count / 3 * thin));
-    if (!animating) plantBlades(Courses, h, camFrom.pos, camFrom.look);
+    blades.geometry.setDrawRange(0, 3 * Math.floor(blades.geometry.attributes.position.count / 3 * thin * Q.blades));
+    if (!animating && Q.blades) plantBlades(Courses, h, camFrom.pos, camFrom.look);
     if (!animating) scatterTufts(Courses, h, (() => { const p = camFrom.pos, dx = camFrom.look.x - p.x, dz = camFrom.look.z - p.z, L = Math.hypot(dx, dz) || 1, f = Math.min(34, L); return [p.x + dx / L * f, -(p.z + dz / L * f)]; })());
     if (flag) {
       const a = flag.geometry.attributes.position, t = uTime.value;
@@ -1400,5 +1416,5 @@ const View3D = (() => {
   }
 
   const setCamMode = m => { camMode = m; shotCam = null; };
-  return { init, render: (...args) => { askedAt = performance.now(); return asked = render(...args); }, pick, setCamMode, get ready() { return assetsReady; } };
+  return { init, render: (...args) => { askedAt = performance.now(); return asked = render(...args); }, pick, setCamMode, setQuality, setAimLine: on => { showAim = on; }, get ready() { return assetsReady; } };
 })();
