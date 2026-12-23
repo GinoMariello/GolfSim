@@ -74,6 +74,7 @@ const Saves = (() => {
       taught() { edit(p => { p.taught = true; }); },
       setKnob(k, v) { edit(p => { p.knobs[k] = String(v); }); },
       addShot(s) { edit(p => { p.shots.push(s); p.shots = p.shots.slice(-MAX_SHOTS); }); },
+      removeShot(t) { edit(p => { p.shots = p.shots.filter(s => s.t !== t); }); },
       // Mini-game score for a saved player; returns true for a new best.
       best(name, game, score) {
         return change(d => {

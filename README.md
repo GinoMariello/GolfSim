@@ -13,10 +13,18 @@ Aim a phone at a velvet swing-path mat from a tripod or straight overhead. The c
 Tap **Show on TV** on the course view. The TV gets only the 3D view and the shot numbers; the controls stay on the phone or computer.
 
 - **Cast to a TV** (Chrome on a computer): sends the view to a Chromecast, Google TV or a TV with Google Cast built in, using the browser's Presentation API.
-- **TV with a web browser**: open this page on the TV, choose **This is the TV** and type the code. The TV draws the 3D itself, so older TVs may be too slow or not open the page.
-- **Any other TV**: turn on screen mirroring, then choose **Open TV view here** for a screen without controls.
+- **TV with a web browser**: open this page on the TV, choose **More options**, **This is the TV** and type the code. The TV draws the 3D itself, so older TVs may be too slow or not open the page.
+- **Any other TV**: turn on screen mirroring, then choose **Open TV view** for a screen without controls.
 
 The playing device sends small updates, not video, for the first two (`tv.js`).
+
+## Phone remote, undo and pop-ups
+
+- **Use a phone as the remote** shows a QR code for a second phone. It picks clubs, aims, putts, moves to the next hole and undoes a shot (`remote.js`).
+- **Undo shot** takes back the last stroke, putt or range ball, including its saved distance and speed. It works until the next hole, and not once a finished round or a new game best has been saved.
+- The bottom of the view says when the ball is set, then how far it carried. The TV shows the same.
+
+`undo_test.js` checks undo and the pop-ups in a browser.
 
 ## Overhead camera setup
 

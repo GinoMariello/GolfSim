@@ -9,7 +9,7 @@ const TV = (() => {
   // ---- the playing device ----
   function snapshot() {
     const course = mode === 'course' && !!round, st = course ? round : practice.st, near = v => Math.round(v * 100) / 100;
-    return JSON.stringify({ shotId, pace, mode: course ? 'course' : 'range', i: course ? round.i : 0, course: st.course,
+    return JSON.stringify({ shotId, pace, cue: carryCue, buttons: Remote.buttons(), mode: course ? 'course' : 'range', i: course ? round.i : 0, course: st.course,
       ball: st.ball, lie: st.lie, strokes: st.strokes, done: st.done, aim: near(aim), target: practice.target, club: $('club').value,
       shots: st.shots.slice(-1).map(s => ({ from: s.from, rest: s.rest, pts: s.pts.map(p => p.map(near)) })),
       weather: WEATHER.map(k => $(k).value), numbers: Object.keys(NUMBERS).map(k => $(k).textContent),
@@ -36,7 +36,7 @@ const TV = (() => {
   }
   function words(d) {
     $('tvTitle').textContent = String(d.title).slice(0, 80); $('tvText').textContent = String(d.text).slice(0, 160);
-    $('tvStatus').textContent = String(d.status || '').slice(0, 160); $('tvClub').textContent = d.club;
+    matCue(String(d.status || '')); $('tvStatus').textContent = readyCue ? '' : String(d.status || '').slice(0, 160); $('tvClub').textContent = d.club;
     Object.keys(NUMBERS).forEach((k, i) => { $('tvStats').children[i].lastChild.textContent = String(d.numbers[i]).slice(0, 12); });
   }
   function receive(text) {
@@ -49,7 +49,7 @@ const TV = (() => {
   function show(d) {
     const fresh = seen !== null && d.shotId !== seen && d.shots.length > 0; seen = d.shotId;
     WEATHER.forEach((k, i) => { $(k).value = d.weather[i]; });
-    $('club').value = d.club; aim = d.aim; mode = d.mode; pace = d.pace;
+    $('club').value = d.club; aim = d.aim; mode = d.mode; pace = d.pace; carryCue = String(d.cue || '').slice(0, 60);
     let st = practice.st;
     if (mode === 'course') {
       if (!round || round.course !== d.course || round.i !== d.i) { round = Courses.start(d.course, d.i); round.ground = groundOf(d.course, round.h); round.i = d.i; }
@@ -112,11 +112,11 @@ const TV = (() => {
       make('p', { textContent: 'The TV shows only the 3D view and the shot numbers. The controls stay here.' }));
     if (window.PresentationRequest) d.append(make('button', { className: 'primary', textContent: 'Cast to a TV', onclick: async () => { say.textContent = 'Choose your TV…'; if (await cast(t => { say.textContent = t; })) setTimeout(() => d.close(), 2500); } }),
       make('p', { className: 'muted', textContent: 'For Chromecast, Google TV and TVs with Google Cast built in.' }));
-    d.append(say, make('h3', { textContent: 'TV with a web browser' }),
-      make('p', {}, 'On the TV, open the web browser and go to ', make('b', { textContent: address().replace(/^https?:\/\/|index\.html$/g, '') }), '. Choose ', make('b', { textContent: 'This is the TV' }), ' and enter ', make('b', { className: 'code', textContent: room() || 'the range code (not ready yet)' })),
-      make('h3', { textContent: 'Any other TV' }),
-      make('p', { textContent: 'Turn on screen mirroring first: Control Center, then Screen Mirroring on an iPhone or Mac. Then open the clean TV view here and turn the phone sideways to fill the TV.' }),
-      make('button', { textContent: 'Open TV view here', onclick: () => { d.close(); clean(true); } }));
+    d.append(say, make('h3', { textContent: window.PresentationRequest ? 'Apple TV or AirPlay' : 'Send it to the TV' }),
+      make('p', { textContent: 'Open Control Center, tap Screen Mirroring and pick your TV. Then open the TV view and, on a phone, turn it sideways.' }),
+      make('button', { className: window.PresentationRequest ? '' : 'primary', textContent: 'Open TV view', onclick: () => { d.close(); clean(true); } }),
+      make('details', {}, make('summary', { textContent: 'Other ways' }),
+        make('p', {}, 'If the TV has a web browser, open ', make('b', { textContent: address().replace(/^https?:\/\/|index\.html$/g, '') }), ' on it. Under ', make('b', { textContent: 'More options' }), ' choose ', make('b', { textContent: 'This is the TV' }), ' and enter ', make('b', { className: 'code', textContent: room() || 'the range code (not ready yet)' }))));
     document.body.append(d); d.showModal();
   }
 
@@ -134,5 +134,5 @@ const TV = (() => {
     const g = q.get('graphics'); if (Object.hasOwn(GRAPHICS, g)) { graphics = g; View3D.setQuality(g); }
     start(/^[A-Z]{4}$/.test(q.get('tv')) ? q.get('tv') : '');
   }
-  return { fired, add, remove: s => screens.delete(s), set matStatus(t) { matStatus = String(t || ''); } };
+  return { fired, add, remove: s => screens.delete(s), set matStatus(t) { matStatus = String(t || ''); matCue(matStatus); } };
 })();
