@@ -214,6 +214,29 @@ button:disabled {opacity:.45;cursor:default}
 #gameList span {font-size:13px;line-height:1.35}
 #gameList .best {color:var(--flag)}
 #gameBoard tr.active {color:var(--flag);font-weight:600}
+#courseView:not(.expanded) #windHud {top:62px}
+#tvBtn {position:absolute;z-index:2;top:10px;left:10px;background:#0d1a14ed;font-weight:600}
+.expanded #tvBtn,#tvHud {display:none}
+body.tv {overflow:hidden}
+body.tv #host #courseView {position:fixed;inset:0;width:100%;height:100%;min-height:0;z-index:100;border-radius:0;--bar:max(16vmin,74px);background:#0d1a14}
+body.tv #courseView canvas {height:calc(100% - var(--bar))}
+body.tv #courseView>:not(canvas):not(#tvHud):not(#windHud) {display:none}
+body.tv #tvHud {display:block;position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--chalk);padding:3vmin 4vmin}
+#tvTop {position:absolute;top:3vmin;left:4vmin;max-width:56%;display:grid;gap:.4vmin;padding:1.6vmin 2.2vmin;background:#0d1a14d9;border-radius:1.4vmin}
+#tvTitle {font:700 clamp(18px,4.6vmin,64px)/1.1 var(--display)}
+#tvText {font-size:clamp(13px,2.7vmin,38px);line-height:1.3}
+#tvText:empty,#tvStatus:empty {display:none}
+#tvStatus {position:absolute;top:3vmin;right:4vmin;max-width:34%;margin:0;padding:1.6vmin 2.2vmin;background:#0d1a14d9;border-radius:1.4vmin;font-size:clamp(13px,2.7vmin,38px);line-height:1.3;color:var(--flag)}
+#tvBar {position:absolute;bottom:0;left:0;right:0;height:var(--bar);box-sizing:border-box;display:flex;align-items:center;gap:5vmin;padding:0 4vmin 1vmin}
+#tvStats {display:flex;flex:1;justify-content:space-between;gap:1vmin 3vmin}
+#tvBar span {display:block;font-size:clamp(12px,2.3vmin,32px);color:var(--muted)}
+#tvBar b {font:700 clamp(22px,7.4vmin,110px)/1 var(--display);white-space:nowrap}
+#tvClub {color:var(--flag)}
+@media(max-aspect-ratio:1/1){body.tv #host #courseView {--bar:130px} #tvBar {flex-direction:column;align-items:stretch;justify-content:center;gap:8px} #tvStats {flex:none;flex-wrap:wrap;gap:6px 18px}}
+#tvLink {position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);width:min(80%,30em);margin:0;padding:2vmin 3vmin;text-align:center;background:#0d1a14f2;border-radius:1.4vmin;font-size:clamp(16px,3.4vmin,48px)}
+#tvLink[hidden],#tvLink:has(~#tvExit:not([hidden])) {display:none}
+#tvExit {position:absolute;right:4vmin;bottom:calc(var(--bar) + 2vmin);pointer-events:auto;opacity:.75}
+body.tv #courseView #windHud {top:auto;bottom:calc(var(--bar) + 2vmin);left:4vmin;right:auto}
 #practiceMsg {margin:0;font-size:14px;line-height:1.4;min-height:1.4em}
 body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar #practiceMsg {display:none}
 </style>
@@ -229,6 +252,12 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   <div class="card" id="who"></div>
   <button class="primary start" id="startSolo"><b>Play on this phone</b><span>One device does everything</span></button>
   <button class="start" id="startScreen"><b>Use a computer screen</b><span>The phone watches the mat, the computer shows the course</span></button>
+  <button class="start" id="startTV"><b>This is the TV</b><span>Show the 3D shot here while another device plays</span></button>
+  <div class="role" id="tvCard" hidden>
+    <p>On the phone or computer that is playing, tap <b>Show on TV</b>. Then type the four letters it shows.</p>
+    <input type="text" id="codeTV" aria-label="Code from the playing device" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off">
+    <button class="primary" id="joinTV">Show the shot here</button>
+  </div>
   <div class="role" id="joinCard" hidden>
     <h2>Connect this phone</h2>
     <p>On the computer, open this same page and choose <b>Use a computer screen</b>. Then type the four letters it shows.</p>
@@ -279,6 +308,9 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
     <div id="playBar" hidden></div>
     <button id="viewToggle" hidden>3D</button>
     <button id="camToggle" hidden>Cam: Behind</button>
+    <button id="tvBtn">Show on TV</button>
+    <div id="tvHud"><div id="tvTop"><b id="tvTitle"></b><span id="tvText"></span></div><p id="tvStatus" role="status"></p>
+      <div id="tvBar"><div><span>Next club</span><b id="tvClub"></b></div><div id="tvStats"></div></div><p id="tvLink">Connecting to the game…</p><button id="tvExit" hidden>Exit TV view</button></div>
     <div id="windHud" hidden><span id="windArrow">↑</span><b id="windTxt"></b></div>
   </div>
   <div class="side">
@@ -1045,6 +1077,7 @@ function openRoom(code) {
         feed.children[1].onclick=openView;
         $('liveFeeds').append(feed);
       }
+      TV.matStatus=msg.help;
       const label=feed.firstChild, image=feed.lastChild;
       label.textContent=String(msg.state).slice(0,60)+' · '+(Number.isFinite(msg.fps)?msg.fps:0)+' fps';
       image.hidden=true;
@@ -1061,7 +1094,9 @@ function openRoom(code) {
     }
     conn.on('data', msg => {
       if(msg.type==='ping'){conn.send({type:'pong'});return;}
-      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); pairing?.close();
+      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices();
+        if(msg.role==='tv'){conn.toTV=s=>{if(conn.open)conn.send({type:'tv',s});};TV.add(conn.toTV);return;}
+        pairing?.close();
         if(msg.role==='camera')setTimeout(()=>{if(!feed && conn.open)updateFeed({state:'Waiting for the camera',fps:0,help:'The phone is linked but its camera has not started. Look at the phone: tap Allow if it asks for the camera. Otherwise close its GolfSim tab, open the page again and reconnect.'});},4000);
         conn.send({ type: 'club', club: $('club').value }); conn.send({ type: 'thr', value: knob('kThr') }); }
       else if(msg.type==='liveStatus') updateFeed(msg);
@@ -1077,7 +1112,7 @@ function openRoom(code) {
         if(typeof attach==='function')replayTarget={id:msg.replayId,attach};
       }
     });
-    conn.on('close', () => { clearTimeout(stale); view?.close(); feed?.remove(); links.delete(conn); devices.delete(conn.peer); listDevices(); });
+    conn.on('close', () => { TV.remove(conn.toTV); clearTimeout(stale); view?.close(); feed?.remove(); links.delete(conn); devices.delete(conn.peer); listDevices(); });
   });
 }
 
@@ -1116,7 +1151,7 @@ function listDevices() {
   $('showPair').hidden=$('wifiHelp').hidden=$('hostCam').checked || [...devices.values()].includes('camera');
   const ul = $('devices'); ul.textContent = '';
   const li = document.createElement('li'); li.textContent = 'This screen' + ($('hostCam').checked ? ' (camera)' : ''); ul.append(li);
-  for (const role of devices.values()) { const l = document.createElement('li'); l.textContent = role === 'sensor' ? 'Swing sensor' : 'Extra camera'; ul.append(l); }
+  for (const role of devices.values()) { const l = document.createElement('li'); l.textContent = role === 'sensor' ? 'Swing sensor' : role === 'tv' ? 'TV' : 'Extra camera'; ul.append(l); }
 }
 
 // How many cameras are watching the mat (this screen's, plus linked extra cameras).
@@ -1630,7 +1665,8 @@ function showNumbers() {
   $('vStrike').textContent = !s.marked ? '–' : s.along < -0.25 ? 'Fat' : Math.abs(s.lat) > 0.5 ? ((s.lat > 0) === ($('kHand').value === 'left') ? 'Toe' : 'Heel') : 'Center';
 }
 
-function animate(ms) {
+function animate(ms, landed) {
+  TV.fired();
   cancelAnimationFrame(anim);
   // Shot speed is in Settings (normal: 1.4× real time). Every shot point is 0.05 s of flight, bounce or roll
   const sh = mode === 'course' ? round?.shots.at(-1) : practice.st.shots[0];
@@ -1644,7 +1680,7 @@ function animate(ms) {
   const tick = now => {
     const at = dur ? Math.min(1, (now - start) / dur) : 1; drawRange(at);
     while (cues.length && cues[0][0] <= at) Sound.play(cues.shift()[1]);
-    if (now - start < dur) anim = requestAnimationFrame(tick); else if(handoff!==null)advanceTurn(); };
+    if (now - start < dur) anim = requestAnimationFrame(tick); else { if(handoff!==null)advanceTurn(); landed?.(); } };
   anim = requestAnimationFrame(tick);
 }
 
@@ -2113,5 +2149,6 @@ $('joinSensor').onclick = () => {
   })) $('sensorView').hidden = false;
 };
 </script>
+<script src="tv.js?v=1"></script>
 </body>
 </html>
