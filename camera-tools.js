@@ -63,14 +63,16 @@ function setupCheck(video,plane,fps){
 // Keep a bounded history of the rectified clubhead strip, never full camera frames.
 function impactBuffer(){
   const ring=[];
+  let view=0;
   return {
     clear(){ring.length=0;},
+    moved(){view++;},                                    // the view was realigned: frames from before and after don't line up
     add(px,t){
       if(ring.length && t-ring.at(-1).t<7)return;
       const slot=ring.length>=120?ring.shift():{pixels:new Uint8ClampedArray(px.length)};
-      slot.t=t;slot.pixels.set(px);ring.push(slot);
+      slot.t=t;slot.view=view;slot.pixels.set(px);ring.push(slot);
     },
-    around:t=>ring.filter(f=>f.t>t-400 && f.t<t+230),
+    around(t){const at=ring.findLast(f=>f.t<=t)?.view;return ring.filter(f=>f.view===at && f.t>t-400 && f.t<t+230);},
     clip(track){
       const c=document.createElement('canvas');c.width=Overhead.W;c.height=Overhead.H;
       const ctx=c.getContext('2d'), frames=[];

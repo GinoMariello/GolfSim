@@ -30,6 +30,7 @@ function clubBlur(frames, W, H, scale, hitAt, early = 120, late = 40) {
     const wide = v * dt * open + .03 * scale, flank = Math.max(3, wide / B * .5); let inside = 0, around = 0, cells = 0, side = 0, seen = 0;
     for (let i = 0; i < n; i++) {
       if (!sum[i]) continue;
+      if (Math.abs(frames[i].t - at) > 65) continue;                     // the club slows down after the ball: only the speed around it counts
       const mid = v * (frames[i].t - at); if (x0 + mid < 0 || x0 + mid > W) continue;
       const a = (x0 + mid - wide / 2) / B, b = (x0 + mid + wide / 2) / B, w = Math.min(cols, b) - Math.max(0, a), got = part(sum[i], a, b);
       const l = Math.max(0, a) - Math.max(0, a - flank), r = Math.min(cols, b + flank) - Math.min(cols, b);
