@@ -400,12 +400,12 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
   import * as THREE from 'three';
   import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-  window.THREE = THREE; window.GLTFLoader = GLTFLoader;
+  window.THREE = THREE; window.GLTFLoader = GLTFLoader; dispatchEvent(new Event('three-ready'));
   // ez-tree (MIT): realistic procedural trees with photo bark/leaf textures and wind
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
 <script src="hole3d.js?v=look2"></script>
-<script src="view3d.js?v=look2"></script>
+<script src="view3d.js?v=near2"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : ['more-courses', ...c.holes.slice(0, 9).map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)]))) {
@@ -1420,9 +1420,21 @@ function bindCourse() {
   };
   $('viewToggle').onclick = () => {
     if (!use3d && !window.THREE) { $(mode === 'range' ? 'practiceMsg' : 'holeMsg').textContent = '3D is still loading or needs an internet connection. Try again in a moment.'; return; }
-    if (!use3d && !view3dReady) { View3D.init($('range3d')); View3D.setCamMode(camMode); view3dReady = true; }
-    use3d = !use3d; drawRange();
+    try { localStorage.setItem('mr-view', use3d ? '2d' : '3d'); } catch {}
+    if (use3d) { use3d = false; drawRange(); } else open3d();
   };
+  const open3d = () => {
+    if (!view3dReady) { View3D.init($('range3d'), () => drawRange()); View3D.setCamMode(camMode); view3dReady = true; }
+    use3d = true; drawRange();
+  };
+  // 3D is the default view; the map shows until it has loaded. A phone that is also the live camera starts on the map, so 3D can't slow the tracking.
+  const auto3d = () => {
+    let saved = null; try { saved = localStorage.getItem('mr-view'); } catch {}
+    const tracking = $('hostCam').checked && !$('movie').files.length;
+    if (use3d || !window.THREE || (saved ? saved !== '3d' : tracking)) return;
+    try { open3d(); } catch (e) { use3d = false; console.warn('3D unavailable, staying on the map', e); drawRange(); }
+  };
+  if (window.THREE) setTimeout(auto3d); else addEventListener('three-ready', auto3d, { once: true });
 }
 let use3d = false, view3dReady = false;
 
@@ -1465,9 +1477,9 @@ function animate(ms) {
 
 function drawRange(prog = 1) {
   Sound.scene(mode === 'course' && round?.h.style || 'parkland');
-  const cv = $('range'), dpr = devicePixelRatio || 1, in3d = use3d && (mode === 'range' || !!round);
+  const cv = $('range'), dpr = devicePixelRatio || 1, in3d = use3d && View3D.ready && (mode === 'range' || !!round);
   $('viewToggle').hidden = false;
-  $('viewToggle').textContent = use3d ? '2D' : '3D';
+  $('viewToggle').textContent = !use3d ? '3D' : in3d ? '2D' : 'Loading 3D…';
   $('camToggle').hidden = $('fullView').hidden = !in3d;
   { const e = knob('kWindMph'), on = e > 0 && (mode === 'course' ? !!round : in3d);   // course wind HUD: arrow turned into the screen frame (3D looks along the aim; the map has the hole direction up)
     $('windHud').hidden = !on;
