@@ -23,10 +23,10 @@ function play(parts, start = {}) {
 }
 const placed = [[300, {}], [900, { hand: 1 }], [600, { ball: 1 }]];
 let r = play(placed); assert.equal(r.events, 'ready'); assert(!r.w.struck(r.t - 500), 'placing a ball is not a strike');
-r = play([[300, {}], [700, { hand: 1 }], [300, { mark: 1 }]]); assert.equal(r.events, ''); assert(!r.w.struck(r.t - 280), 'a foot that brushes the mat is not a strike');
+r = play([[300, {}], [700, { hand: 1 }], [300, { mark: 1 }]]); assert.equal(r.events, ''); assert(!r.w.left, 'no ball was there'); assert(!r.w.struck(r.t - 280), 'a foot that brushes the mat is not a strike');
 for (const mark of [0, 1]) { r = play([...placed, [500, { ball: 1, club: 1 }], [500, { ball: 1 }], [40, { hand: 1 }], [300, { mark }]]); assert.equal(r.events, 'ready,hit'); assert(r.w.struck(r.t - 280)); }
 assert.equal(play([...placed, [400, { ball: 1, club: 'over' }], [400, { ball: 1 }]]).events, 'ready', 'a club over the ball is not a hit');
 assert.equal(play([...placed, [900, { ball: 1, hand: 1 }], [300, {}]]).events, 'ready,removed');
 r = play([[500, {}], [40, { hand: 1 }], [250, { mark: 1 }]]); assert(r.w.struck(r.t - 240), 'a strike without a ball still counts');
-r = play([...placed, [40, { hand: 1 }], [250, { mark: 1, silver: 1 }]]); assert(r.w.struck(r.t - 240), 'a silver mark still counts');
+r = play([...placed, [40, { hand: 1 }], [250, { mark: 1, silver: 1 }]]); assert(r.w.left, 'the ball is gone though the mark hides the mat'); assert(r.w.struck(r.t - 240), 'a silver mark still counts');
 console.log('Hits told apart from placing, stepping, addressing and removing');

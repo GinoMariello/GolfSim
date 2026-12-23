@@ -406,7 +406,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="tutorial.js?v=4"></script>
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
-<script src="hitwatch.js?v=2"></script>
+<script src="hitwatch.js?v=3"></script>
 <script src="clubblur.js?v=2"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges4"></script>
@@ -795,7 +795,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       else if (ev.type === 'practice') { if (!hitAt) optical.take(now); state = 'idle'; statusEl.textContent = 'Practice swing (no mark), ignored'; }
       else if (ev.type === 'strike') { state = 'idle'; tImpact = Date.now(); if (slideAt) ev.since = Math.min(ev.since, slideAt); slideAt = 0;
         if (watch && !hitAt && (ev.slow && watch.knows || !watch.struck(ev.since))) { ballSet(px, 'touched'); return; }       // a hand or foot brushed the mat
-        ev.ball = !!hitAt; hitAt = 0; read(px, ev, now); return; }
+        ev.ball = !!hitAt || !!watch?.left; hitAt = 0; read(px, ev, now); return; }
     }
     if (hitAt && now - hitAt > 500) { const since = Math.min(hitAt, slideAt || hitAt); hitAt = 0; slideAt = 0; read(px, { since, ball: true }, now); }   // a clean strike leaves no mark
     // club reading pauses for 4 s after any swing, so a ball rolling away isn't mistaken for a club sole
@@ -836,6 +836,8 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     const measured = smear ? { mph: smear.mph, pathDeg: smudge || Math.abs(m.path) > 45 ? 0 : m.path } : conflict ? null : track;
     // In a dim room the club smears into nothing between frames. The hit is still real, so it counts with the golfer's usual speed.
     const estimate = plane && !file && !measured && (!ev.slow || ev.ball) && (smudge || Math.abs(m.path) <= 45);
+    // No ball left and no club was seen: a foot or hand brushed the mat.
+    if (watch?.knows && !file && !ev.ball && !measured) { ballSet(px, 'touched'); return; }
     if(plane){
       if(ev.mask)waiting={mask:ev.mask,clean,marked:base,time:now};
       statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : smear ? ' · '+smear.mph.toFixed(0)+' mph club speed, read from its blur' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
