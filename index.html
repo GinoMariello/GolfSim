@@ -104,7 +104,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 .status { font-size: 13px; color: var(--muted); min-height: 1.4em; }
 
 /* course */
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--bay); border-radius: 10px; padding: 4px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: var(--bay); border-radius: 10px; padding: 4px; }
 .tabs button { border: 0; background: transparent; padding: 8px; font: 700 18px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .tabs button[aria-selected="true"] { background: var(--turf-2); color: var(--chalk); }
 #coursePanel { display: grid; gap: 8px; }
@@ -190,6 +190,12 @@ button:disabled {opacity:.45;cursor:default}
 #targetRow {display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 #targetRow button {padding:9px 0;font:700 18px var(--display)}
 #targetRow button[aria-pressed=true] {background:var(--flag);border-color:var(--flag);color:#13231a}
+#gameList {display:grid;gap:8px}
+#gameList button {text-align:left;display:grid;gap:2px;padding:11px 13px}
+#gameList b,#gameName {font:700 21px var(--display);letter-spacing:.02em}
+#gameList span {font-size:13px;line-height:1.35}
+#gameList .best {color:var(--flag)}
+#gameBoard tr.active {color:var(--flag);font-weight:600}
 #practiceMsg {margin:0;font-size:14px;line-height:1.4;min-height:1.4em}
 body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar #practiceMsg {display:none}
 </style>
@@ -261,12 +267,17 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
       <div class="row" id="topRow"><button id="playerBtn"></button><button id="helpBtn">How to play</button></div>
       <div class="tabs" role="tablist">
         <button role="tab" id="tabRange" aria-selected="true">Range</button>
+        <button role="tab" id="tabGames" aria-selected="false">Games</button>
         <button role="tab" id="tabCourse" aria-selected="false">Course</button>
       </div>
       <div id="rangePanel">
-        <select id="practiceMode" aria-label="Range activity"><option value="free">Free practice</option><option value="target">Aim at a target</option><option value="challenge">10-shot challenge</option></select>
+        <select id="practiceMode" aria-label="Range activity"><option value="free">Free practice</option><option value="target">Aim at a target</option></select>
         <div id="targetRow" role="group" aria-label="Target distance in yards" hidden></div>
+        <div id="gameList" hidden></div>
+        <b id="gameName" hidden></b>
         <p id="practiceMsg" aria-live="polite"></p>
+        <table class="data" id="gameBoard" hidden></table>
+        <div class="row" id="gameButtons" hidden><button class="primary" id="gameAgain">Play again</button><button id="gameQuit">All games</button></div>
         <table class="data" id="session" hidden></table>
         <button id="clearSession" hidden>Clear these shots</button>
       </div>
@@ -370,8 +381,8 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js?v=bag1"></script>
-<script src="saves.js?v=1"></script>
-<script src="tutorial.js?v=1"></script>
+<script src="saves.js?v=2"></script>
+<script src="tutorial.js?v=2"></script>
 <script src="strikedet.js?v=green5"></script>
 <script src="overhead.js?v=move5"></script>
 <script src="swing-review.js?v=1"></script>
@@ -380,6 +391,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
 <script src="courses.js?v=seven1"></script>
+<script src="games.js?v=1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
@@ -1036,7 +1048,8 @@ function setMode(m) {
   $('clubAdvice').hidden=m!=='course';
   if(m==='course'&&round)recommendClub();
   $('turnBanner').hidden=m!=='course'||golfers.length===1;
-  $('tabRange').setAttribute('aria-selected', m === 'range');
+  $('tabRange').setAttribute('aria-selected', m === 'range' && !practice.games);
+  $('tabGames').setAttribute('aria-selected', m === 'range' && practice.games);
   $('tabCourse').setAttribute('aria-selected', m === 'course');
   $('coursePanel').hidden = m !== 'course'; $('rangePanel').hidden = m !== 'range';
   document.body.classList.toggle('onRange', m === 'range');
@@ -1336,7 +1349,8 @@ function bindFullscreen(){
 function bindCourse() {
   bindFullscreen();bindPlayers();
   for (const name of Object.keys(Courses.COURSES)) $('courseSel').add(new Option(`${name} · par ${Courses.par(name)} · ${Courses.yards(name)} yd`, name));
-  $('tabRange').onclick = () => setMode('range');
+  $('tabRange').onclick = () => openRange(false);
+  $('tabGames').onclick = () => openRange(true);
   $('tabCourse').onclick = () => setMode('course');
   if (Object.hasOwn(Courses.COURSES, saves.player.last)) $('courseSel').value = saves.player.last;
   $('courseSel').onchange = () => openCourse($('courseSel').value);
@@ -1461,13 +1475,18 @@ function drawRange(prog = 1) {
     ctx.strokeStyle = '#eef3ea'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty - 18 * dpr); ctx.stroke();
     ctx.fillStyle = on ? '#ffd84a' : '#ff4b3a'; ctx.beginPath(); ctx.moveTo(tx, ty - 18 * dpr); ctx.lineTo(tx + 10 * dpr, ty - 14 * dpr); ctx.lineTo(tx, ty - 10 * dpr); ctx.fill();
   }
+  { const g = practice.game, rule = g && !g.over && Games.LIST[g.id];   // game markings: the circle to stop in, or the long-drive lines
+    ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.beginPath();
+    if (rule?.ring) ctx.arc(...P(...Courses.targetSpot(targetOf(g.target))), rule.ring(g.players[g.turn]) * ys, 0, 7);
+    if (rule?.wide) for (const x of [-rule.wide, rule.wide]) { ctx.moveTo(...P(x, 0)); ctx.lineTo(...P(x, maxY)); }
+    if (rule?.ring || rule?.wide) ctx.stroke(); ctx.setLineDash([]); }
   ctx.fillStyle = '#eef3ea8c';
   for (const s of practice.shots.slice(0, prog < 1 ? -1 : undefined)) { const [bx, by2] = P(...s.rest); ctx.beginPath(); ctx.arc(bx, by2, 3 * dpr, 0, 7); ctx.fill(); }
   // side strip
   ctx.fillStyle = '#0d1a14'; ctx.fillRect(0, top, W, side);
   ctx.fillStyle = '#9db3a3'; ctx.fillText('side view', 8 * dpr, top + 16 * dpr);
-  if (!shot) return;
-  const all = practice.st.shots[0]?.pts || shot.pts, n = Math.max(2, Math.round(all.length * prog)), pts = all.slice(0, n);
+  if (!practice.st.shots[0]) return;
+  const all = practice.st.shots[0].pts, n = Math.max(2, Math.round(all.length * prog)), pts = all.slice(0, n);
   const maxApex = 45, hs = (side - 24 * dpr) / maxApex, sxs = (W - 40 * dpr) / maxY;
   ctx.lineCap = 'round'; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = '#ff4b3a';
   ctx.beginPath(); pts.forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
@@ -1544,11 +1563,10 @@ function join(code, role, statusEl, ready) {
 
 // ---------- driving range ----------
 // One field with target greens. Each ball starts from the tee again; practice.shots is this session.
-const practice = { st: Courses.start(Courses.RANGE, 0), mode: 'free', target: null, shots: [], game: null };
+const practice = { st: Courses.start(Courses.RANGE, 0), mode: 'free', target: null, shots: [], game: null, games: false, count: 1 };
 let rangeView = null;
 const targetOf = yd => practice.st.h.targets.find(t => t[0] === yd);
 const rangeAim = () => targetOf(practice.target)?.[1] ?? 0;
-const POINTS = [[3, 10], [6, 8], [10, 6], [20, 4], [30, 2]];      // yards from the flag → points
 function practiceShot({ demo, measured, example }) {
   const st = practice.st, fresh = { ball: [0, 0], lie: 'tee', strokes: 0, done: false };
   Object.assign(st, fresh, { shots: [] });
@@ -1560,24 +1578,39 @@ function practiceShot({ demo, measured, example }) {
   const r1 = v => Math.round(v * 10) / 10, s = { club: $('club').value, carry: r1(shot.carry), off: r1(shot.offline), rest };
   if (practice.target) s.away = Math.hypot(rest[0] - Courses.targetSpot(targetOf(practice.target))[0], rest[1] - Courses.targetSpot(targetOf(practice.target))[1]);
   practice.shots.push(s);
-  if (measured && !demo) saves.addShot({ t: Date.now(), club: s.club, carry: s.carry, total: r1(shot.total), off: s.off, speed: r1(shot.clubSpeed), ball: r1(shot.ballSpeed) });
+  const g = practice.game, player = g?.players[g.turn];
+  if (measured && !demo && (!g || player === g.players[0])) saves.addShot({ t: Date.now(), club: s.club, carry: s.carry, total: r1(shot.total), off: s.off, speed: r1(shot.clubSpeed), ball: r1(shot.ballSpeed) });
   let msg = practice.target ? `${s.away.toFixed(0)} yd from the ${practice.target} flag.` : '';
-  const g = practice.game;
-  if (g) {
-    const got = POINTS.find(([d]) => s.away <= d)?.[1] ?? 0;
-    g.points += got; g.n++; if (demo || !measured) g.demo = true;
-    msg += ` ${got} points.`;
-    if (g.n === 10) {
-      const best = !g.demo && saves.challenge(g.points);
-      msg = `Challenge done: ${g.points} of 100.` + (best ? ' New best!' : g.demo ? ' Demo swings don’t count toward your best.' : ` Your best is ${saves.player.challenge}.`);
-      practice.game = null; practice.target = null; $('practiceMode').value = practice.mode = 'free';
-    } else nextTarget();
+  if (g && !g.over) {
+    if (demo || !measured) player.demo = true;
+    msg = (g.players.length > 1 ? player.name + ': ' : '') + Games.play(g, rest);
+    if (g.over) {
+      const rule = Games.LIST[g.id], top = Games.winners(g), many = g.players.length > 1;
+      msg += many ? ` ${top.length > 1 ? 'Tie between ' + top.map(p => p.name).join(' and ') : top[0].name + ' wins'} with ${rule.show(top[0].score)}!` : ` Final score: ${rule.show(top[0].score)}.`;
+      const records = g.players.filter((p, i) => !p.demo && saves.best(i || saves.signedIn ? p.name : '', g.id, p.score));
+      if (records.length) msg += many ? ` New personal best for ${records.map(p => p.name).join(' and ')}.` : ' New personal best!';
+      else if (!many && player.demo) msg += ' Demo swings don’t count toward your best.';
+      practice.target = null;
+    } else aimGame();
   }
   showPractice(msg);
 }
-function nextTarget() {
-  const pool = [50, 100, 150, 200].filter(y => y !== practice.target);
-  practice.target = pool[Math.random() * pool.length | 0]; pickClub();
+// Point the range at the game's flag and hand over a sensible club.
+function aimGame() {
+  const g = practice.game, club = Games.LIST[g.id].club;
+  practice.target = g.target;
+  if (club) setClub(club, 'for ' + Games.LIST[g.id].name); else pickClub();
+}
+function startGame(id) {
+  discardPending();
+  const others = saves.names.filter(n => n !== me());
+  practice.game = Games.start(id, Array.from({ length: practice.count }, (_, i) => i ? others[i - 1] || 'Player ' + (i + 1) : me()));
+  practice.shots = []; practice.st.shots = [];
+  aimGame(); showPractice(''); drawRange();
+}
+function openRange(games) {
+  if (practice.games !== games) { practice.games = games; setPractice('free'); }
+  setMode('range'); showPractice('');
 }
 // The club that normally finishes closest to the flag, roll included.
 function pickClub() {
@@ -1588,29 +1621,51 @@ function pickClub() {
 function setPractice(m, target) {
   discardPending();
   practice.mode = m; $('practiceMode').value = m; practice.game = null; practice.target = null;
-  if (m === 'challenge') { practice.game = { n: 0, points: 0 }; nextTarget(); }
   if (m === 'target') { practice.target = target || 100; pickClub(); }
   showPractice(''); drawRange();
 }
 function tapTarget(p) {
-  if (practice.game) return;
+  const g = practice.game;
+  if (practice.games && !(g && !g.over && Games.LIST[g.id].pick)) return;
   const t = practice.st.h.targets.find(t => Courses.dist(p, Courses.targetSpot(t)) < t[2] + 9);
-  if (t) setPractice('target', t[0]);
+  if (!t) return;
+  if (g) { g.target = t[0]; aimGame(); showPractice(''); drawRange(); } else setPractice('target', t[0]);
 }
 function row(table, cells, tag = 'td') { const tr = table.insertRow(); cells.forEach((v, i) => { const c = document.createElement(i ? tag : 'th'); c.textContent = v; c.scope = tag === 'th' ? 'col' : i ? '' : 'row'; tr.append(c); }); }
 function showPractice(msg) {
-  const g = practice.game;
-  $('targetRow').hidden = practice.mode !== 'target';
+  const g = practice.game, rule = g && Games.LIST[g.id], games = practice.games;
+  $('practiceMode').hidden = games; $('gameList').hidden = !games || !!g;
+  $('targetRow').hidden = games ? !(rule?.pick && !g.over) : practice.mode !== 'target';
   for (const b of $('targetRow').children) b.setAttribute('aria-pressed', +b.textContent === practice.target);
-  $('practiceMsg').textContent = [msg, g ? `Shot ${g.n + 1} of 10: aim at ${practice.target} yards. ${g.points} points so far.`
-    : msg ? '' : practice.mode === 'target' ? `Land it close to the ${practice.target} flag. The mat’s target line points at it.`
+  $('gameName').hidden = $('gameBoard').hidden = $('gameButtons').hidden = !g; $('gameAgain').hidden = !g?.over;
+  const up = g?.players[g.turn];
+  let next = '';
+  if (g && !g.over) {
+    next = `${g.players.length > 1 ? up.name + '’s turn. ' : ''}${g.id === 'circle' ? `Ball ${up.n + 1}` : `Ball ${up.n + 1} of ${rule.shots}`}: `
+      + (rule.club ? 'swing away.' : rule.pick ? `aiming at ${g.target}. Tap a flag to change.` : rule.ring ? `stop within ${rule.ring(up).toFixed(0)} yards of the ${g.target} flag.` : `aim at the ${g.target} flag.`);
+  }
+  if (g) {
+    $('gameName').textContent = rule.name;
+    const t = $('gameBoard'); t.textContent = ''; row(t, ['Player', 'Balls', 'Score'], 'th');
+    g.players.forEach((p, i) => { row(t, [p.name, p.n, rule.show(p.score)]); if (!g.over && i === g.turn) t.rows[i + 1].className = 'active'; });
+  } else if (games) listGames();
+  $('practiceMsg').textContent = games ? [msg, next || (g ? '' : 'Pick a game. Yards are where the ball stops.')].filter(Boolean).join(' ') : [msg, msg ? '' : practice.mode === 'target' ? `Land it close to the ${practice.target} flag. The mat’s target line points at it.`
     : 'Hit any club. Tap a flag to aim at it.'].filter(Boolean).join(' ');
-  const t = $('session'), list = Saves.distances(practice.shots);
+  const t = $('session'), list = games ? [] : Saves.distances(practice.shots);
   t.hidden = $('clearSession').hidden = !list.length; t.textContent = '';
   if (list.length) { row(t, ['Club', 'Shots', 'Carry', 'Best', 'Offline'], 'th'); for (const c of list) row(t, [c.club, c.n, c.carry.toFixed(0), c.best.toFixed(0), c.miss.toFixed(0)]); }
 }
+function listGames() {
+  const box = $('gameList'), bests = saves.player.bests, count = make('select');
+  for (let i = 1; i < 5; i++) count.add(new Option(i === 1 ? 'Just me' : i + ' players', i));
+  count.value = practice.count; count.onchange = () => { practice.count = +count.value; }; count.setAttribute('aria-label', 'Number of players');
+  box.replaceChildren(count, ...Object.entries(Games.LIST).map(([id, r]) => make('button', { onclick: () => startGame(id) }, make('b', { textContent: r.name }), make('span', { textContent: r.how }),
+    ...(bests[id] ? [make('span', { className: 'best', textContent: 'Your best: ' + r.show(bests[id]) })] : []))));
+}
 function bindRange() {
-  for (const [yd] of practice.st.h.targets) { const b = document.createElement('button'); b.textContent = yd; b.onclick = () => setPractice('target', yd); $('targetRow').append(b); }
+  $('gameAgain').onclick = () => startGame(practice.game.id);
+  $('gameQuit').onclick = () => setPractice('free');
+  for (const [yd] of practice.st.h.targets) { const b = document.createElement('button'); b.textContent = yd; b.onclick = () => tapTarget(Courses.targetSpot(targetOf(yd))); $('targetRow').append(b); }
   $('practiceMode').onchange = () => setPractice($('practiceMode').value);
   $('clearSession').onclick = () => { practice.shots = []; showPractice(''); drawRange(); };
   showPractice('');
@@ -1678,9 +1733,11 @@ function showSaves() {
     if (p.shots.length) {
       const t = make('table', { className: 'data' }); row(t, ['Club', 'Shots', 'Carry', 'Best', 'Offline'], 'th');
       for (const c of Saves.distances(p.shots)) row(t, [c.club, c.n, c.carry.toFixed(0), c.best.toFixed(0), c.miss.toFixed(0)]);
-      d.append(t, make('p', { className: 'muted', textContent: 'Yards, from swings measured on the range.' + (p.challenge ? ` Best 10-shot challenge: ${p.challenge} of 100.` : '') }));
+      d.append(t, make('p', { className: 'muted', textContent: 'Yards, from swings measured on the range.' }));
     } else d.append(make('p', { className: 'muted', textContent: 'Hit balls on the range to learn how far you carry each club. Demo swings don’t count.' }));
   }
+  const won = Object.entries(Games.LIST).filter(([id]) => p.bests[id]);
+  if (saves.signedIn && won.length) { const t = make('table', { className: 'data' }); row(t, ['Game', 'Best'], 'th'); for (const [id, r] of won) row(t, [r.name, r.show(p.bests[id])]); d.append(make('h3', { textContent: 'Game bests' }), t); }
   const others = saves.names.filter(n => !saves.signedIn || n !== p.name);
   d.append(make('h3', { textContent: saves.signedIn ? 'Switch player' : 'Players' }));
   if (others.length) d.append(make('div', { className: 'row', style: 'margin-bottom:10px' }, ...others.map(n => make('button', { textContent: n, onclick: () => { close(); signIn(n); } }))));
