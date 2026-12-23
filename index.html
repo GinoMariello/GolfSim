@@ -265,7 +265,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   </div>
   <div class="side">
     <div class="card">
-      <div class="row" id="topRow"><button id="playerBtn"></button><button id="helpBtn">How to play</button></div>
+      <div class="row" id="topRow"><button id="playerBtn"></button><button id="soundBtn" aria-pressed="true">Sound on</button><button id="helpBtn">How to play</button></div>
       <div class="tabs" role="tablist">
         <button role="tab" id="tabRange" aria-selected="true">Range</button>
         <button role="tab" id="tabGames" aria-selected="false">Games</button>
@@ -392,8 +392,9 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
-<script src="courses.js?v=ten2"></script>
+<script src="courses.js?v=look2"></script>
 <script src="games.js?v=1"></script>
+<script src="sound.js?v=1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
@@ -403,8 +404,8 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   // ez-tree (MIT): realistic procedural trees with photo bark/leaf textures and wind
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
-<script src="hole3d.js?v=ten2"></script>
-<script src="view3d.js?v=ten1"></script>
+<script src="hole3d.js?v=look2"></script>
+<script src="view3d.js?v=look2"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : ['more-courses', ...c.holes.slice(0, 9).map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)]))) {
@@ -1279,12 +1280,20 @@ function drawHole(prog) {
   ctx.lineJoin = ctx.lineCap = 'round';
   poly(sample(0, h.len)); ctx.strokeStyle = rough; ctx.lineWidth = 2 * R * s; ctx.stroke();   // rough
   const shape = Courses.outlines(h);
-  if (shape.fairway.length) { poly(shape.fairway, true); ctx.strokeStyle = '#276035'; ctx.lineWidth = 5 * s; ctx.stroke(); ctx.fillStyle = '#2f6b3d'; ctx.fill(); }  // fairway + first cut
-  for (const [a, o, hl, hw] of h.water) {
-    poly([[a - hl, o - hw], [a + hl, o - hw], [a + hl, o + hw], [a - hl, o + hw]].map(([al, of]) => Courses.fromLocal(h, al, of)), true);
-    ctx.fillStyle = '#2b6c9c'; ctx.fill();
+  if (shape.fairway.length) { poly(shape.fairway, true); ctx.strokeStyle = '#276035'; ctx.lineWidth = 5 * s; ctx.stroke(); ctx.fillStyle = '#2f6b3d'; ctx.fill();   // fairway + first cut
+    ctx.save(); ctx.clip(); ctx.strokeStyle = '#ffffff12'; ctx.lineWidth = 9 * s;                                // mowing stripes
+    for (let a = 150; a < h.len; a += 18) { poly([Courses.fromLocal(h, a, -40), Courses.fromLocal(h, a, 40)]); ctx.stroke(); }
+    ctx.restore(); }
+  const leaf = { desert: ['#4f7a4a'], tropical: ['#3f8f46', '#4c9c4c'], autumn: ['#a8541f', '#b87a24', '#8c3d1c'], winter: ['#2f5548', '#7f9aa0'] }[h.style] || ['#1d4a2b', '#245733', '#1a4127'];
+  for (const [a, o, ht] of Hole3D.get(round.course, h.num)?.trees || []) {
+    const p = Courses.fromLocal(h, a, o), r = ht * (h.style === 'desert' ? 0.12 : 0.2);
+    circle([p[0] + r * 0.35, p[1] - r * 0.35], r, '#00000040'); circle(p, r, leaf[Math.round(a + ht) % leaf.length] || leaf[0]);
   }
-  for (const b of shape.bunkers) { poly(b, true); ctx.fillStyle = '#d9c99a'; ctx.fill(); }
+  for (const w of h.water) {
+    poly(Courses.waterOutline(h, w), true);
+    ctx.strokeStyle = '#8a7a4a'; ctx.lineWidth = 2.5 * s; ctx.stroke(); ctx.fillStyle = '#2b6c9c'; ctx.fill();
+  }
+  for (const b of shape.bunkers) { poly(b, true); ctx.strokeStyle = '#173a22'; ctx.lineWidth = 1.6 * s; ctx.stroke(); ctx.fillStyle = '#e3d3a2'; ctx.fill(); }
   poly(shape.green, true); ctx.strokeStyle = '#276035'; ctx.lineWidth = 5 * s; ctx.stroke(); ctx.fillStyle = '#3f8f52'; ctx.fill();
   ctx.fillStyle = '#2f6b3d'; const [tx, ty] = P([0, 0]); ctx.fillRect(tx - 5 * s, ty - 3 * s, 10 * s, 6 * s);   // tee box
   const [fx, fy] = P(h.pin);
@@ -1441,12 +1450,21 @@ function animate(ms) {
   // play at 1.4× real time: every shot point is 0.05 s of flight, bounce or roll
   const sh = mode === 'course' ? round?.shots.at(-1) : practice.st.shots[0];
   const secs = sh ? sh.pts.length * 0.05 : shot.time;
+  let cues = [];
+  if (sh) {
+    const h = mode === 'course' ? round.h : practice.st.h, under = mode === 'course' && round.done && round.strokes < h.par;
+    cues = Sound.cues(sh, $('club').value, h, Courses.lieAt); if (under) cues.push([1, 'applause']);
+  }
   const start = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms || Math.min(9000, secs / 1.4 * 1000);
-  const tick = now => { drawRange(dur ? Math.min(1, (now - start) / dur) : 1); if (now - start < dur) anim = requestAnimationFrame(tick); else if(handoff!==null)advanceTurn(); };
+  const tick = now => {
+    const at = dur ? Math.min(1, (now - start) / dur) : 1; drawRange(at);
+    while (cues.length && cues[0][0] <= at) Sound.play(cues.shift()[1]);
+    if (now - start < dur) anim = requestAnimationFrame(tick); else if(handoff!==null)advanceTurn(); };
   anim = requestAnimationFrame(tick);
 }
 
 function drawRange(prog = 1) {
+  Sound.scene(mode === 'course' && round?.h.style || 'parkland');
   const cv = $('range'), dpr = devicePixelRatio || 1, in3d = use3d && (mode === 'range' || !!round);
   $('viewToggle').hidden = false;
   $('viewToggle').textContent = use3d ? '2D' : '3D';
@@ -1773,6 +1791,11 @@ async function backup() {
   const a = make('a', { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
 }
 $('playerBtn').onclick = showSaves;
+const showSound = () => { $('soundBtn').textContent = Sound.muted ? 'Sound off' : 'Sound on'; $('soundBtn').setAttribute('aria-pressed', !Sound.muted); };
+$('soundBtn').onclick = () => { Sound.muted = !Sound.muted; showSound(); };
+addEventListener('click', Sound.wake);                                            // browsers allow sound only after a tap
+document.addEventListener('visibilitychange', () => Sound.pause(document.hidden));
+showSound();
 $('helpBtn').onclick = $('helpSetup').onclick = teach;
 playerChanged();
 

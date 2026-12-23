@@ -255,6 +255,27 @@ const Courses = (() => {
     return q;
   }
 
+  // Natural shorelines inside each hazard's box. Wide-across ones are winding creeks, the rest are rounded ponds.
+  const creek = w => w[3] > 2.2 * w[2];
+  const creekAt = (h, w, v) => { const o = v * w[3], s = h.seed + w[0]; return { mid: w[0] + w[2] * 0.3 * Math.sin(o / 10 + s), half: w[2] * (0.64 + 0.06 * Math.sin(o / 6 + 2 * s)) * Math.sqrt(Math.max(0, 1 - v ** 8)) }; };
+  const pondR = (h, w, th) => 0.94 + 0.04 * Math.sin(3 * th + h.seed + w[0]) + 0.02 * Math.sin(5 * th + w[1]);
+  // < 1 inside the water (0 = middle)
+  function waterQ(h, w, along, off) {
+    const u = (along - w[0]) / w[2], v = (off - w[1]) / w[3];
+    if (Math.abs(u) >= 1 || Math.abs(v) >= 1) return Infinity;
+    if (creek(w)) { const c = creekAt(h, w, v); return c.half ? Math.abs(along - c.mid) / c.half : Infinity; }
+    return (Math.abs(u) ** 2.8 + Math.abs(v) ** 2.8) ** (1 / 2.8) / pondR(h, w, Math.atan2(v, u));
+  }
+  function waterOutline(h, w) {
+    const pts = [];
+    if (creek(w)) for (const side of [-1, 1]) for (let i = 0; i <= 40; i++) { const v = side * (i / 20 - 1), c = creekAt(h, w, v); pts.push(fromLocal(h, c.mid + side * c.half, w[1] + v * w[3])); }
+    else for (let i = 0; i < 56; i++) {
+      const th = i / 56 * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), r = pondR(h, w, th) / (Math.abs(c) ** 2.8 + Math.abs(s) ** 2.8) ** (1 / 2.8);
+      pts.push(fromLocal(h, w[0] + c * r * w[2], w[1] + s * r * w[3]));
+    }
+    return pts;
+  }
+
   function toLocal(h, p) {
     let best = null, acc = 0;
     for (let i = 0; i < h.line.length - 1; i++) {
@@ -292,7 +313,7 @@ const Courses = (() => {
     if (bunkerQ(h, along, off) < 1) return 'bunker';                                  // greenside bunkers bite into the green
     if (dp <= gr) return 'green';
     if (Math.abs(off) > OB || along > h.len + 45 || along < -25) return 'ob';
-    for (const [a, o, hl, hw] of h.water) if (Math.abs(along - a) < hl && Math.abs(off - o) < hw) return 'water';
+    for (const w of h.water) if (waterQ(h, w, along, off) < 1) return 'water';
     if (dp <= gr + CUT) return 'cut';                                                 // collar around the green
     if (along < 8 && Math.abs(off) < 6) return 'tee';
     if (Math.abs(off) > ROUGH || along > h.len + 35) return 'trees';
@@ -430,7 +451,7 @@ const Courses = (() => {
     if (lie === 'ob') {                                                               // stroke and distance: replay from where it was hit
       rest = from.slice(); lie = st.lie; note = 'Out of bounds, stroke and distance. ';
     } else if (lie === 'water') {                                                     // penalty drop beside the hazard
-      const loc = toLocal(h, rest), w = h.water.find(([a, o, hl, hw]) => Math.abs(loc.along - a) < hl && Math.abs(loc.off - o) < hw);
+      const loc = toLocal(h, rest), w = h.water.find(w => waterQ(h, w, loc.along, loc.off) < 1);
       const side = Math.sign(loc.off - w[1]) || 1;
       rest = loc.along > w[0] + w[2] - 10 || Math.abs(w[1]) < 5 && w[3] > 30
         ? fromLocal(h, w[0] - w[2] - 3, 0)                                            // water across the hole: drop short of it
@@ -511,7 +532,7 @@ const Courses = (() => {
   const par = (name, part) => holesOf(name, part).reduce((s, h) => s + h.par, 0);
   const yards = (name, part) => holesOf(name, part).reduce((s, h) => s + h.len, 0);
 
-  return { PARTS, holesOf, COURSES, RANGE, targetSpot, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, outlines, start, shotGround,
+  return { PARTS, holesOf, COURSES, RANGE, targetSpot, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, waterQ, waterOutline, outlines, start, shotGround,
     elevationTo, roll, rollFrom, bounceFrom, runOut, targetRun, applyShot, readPutt, putt, defaultAim, par, yards, dist };
 })();
 if (typeof module !== 'undefined') module.exports = Courses;
