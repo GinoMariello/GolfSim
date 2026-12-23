@@ -407,7 +407,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
 <script src="hitwatch.js?v=3"></script>
-<script src="clubblur.js?v=2"></script>
+<script src="clubblur.js?v=3"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges4"></script>
 <script src="live-camera.js?v=2"></script>
@@ -840,7 +840,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (watch?.knows && !file && !ev.ball && !measured) { ballSet(px, 'touched'); return; }
     if(plane){
       if(ev.mask)waiting={mask:ev.mask,clean,marked:base,time:now};
-      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : smear ? ' · '+smear.mph.toFixed(0)+' mph club speed, read from its blur' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
+      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your last or usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : smear ? ' · '+smear.mph.toFixed(0)+' mph club speed, read from its blur' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
       statusEl.textContent += ev.mask ? ' Brush the mat, then set the next ball.' : ' Set the next ball.';
     }
     let clip;
@@ -1151,6 +1151,7 @@ function onReading(r) {
   return attach;
 }
 
+const lastSpeed = {};
 function finishShot() {
   if(!pending)return;
   const p = pending; clearTimeout(p.timer);pending = null;
@@ -1172,9 +1173,11 @@ function finishShot() {
     $('vPath').textContent=avg('path').toFixed(1)+'°';
     return;
   }
+  const known = estimate && lastSpeed[activePlayer + club];                // a hit too blurred to time most likely went like the one before it
   const speedMph = optical ?? Math.min(140, peak
     ? peak / 100 * knob('kSensorK')
-    : c.speed * knob('kSpeedPct') / 100);
+    : known || c.speed * knob('kSpeedPct') / 100);
+  if (optical && !p.cams.some(r => r.demo)) lastSpeed[activePlayer + club] = optical;
   const path = Math.max(-20, Math.min(20, avg('path')));
   // Face: read from the mark's end slant when a camera could (face = path + face-to-path); otherwise estimated from the path.
   const faceReads = marks.map(m => m.faceRel).filter(v => Number.isFinite(v));
@@ -1188,7 +1191,7 @@ function finishShot() {
   $('shotSource').textContent = [
     ...(optical&&p.cams.some(r=>r.sparse)?['Two-frame estimate']:[]),
     ...(optical?[p.cams.some(r=>r.confidence==='Moderate')?'Moderate confidence':'High confidence']:[]),
-    optical && p.cams.some(r=>r.blur) ? 'Club speed read from its blur · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : estimate ? 'Hit counted · Club too blurred to time, so this uses your usual '+club+' speed · More light helps' : 'Speed from club average × your %',
+    optical && p.cams.some(r=>r.blur) ? 'Club speed read from its blur · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : estimate ? 'Hit counted · Club too blurred to time, so this uses your '+(known?'last':'usual')+' '+club+' speed · More light helps' : 'Speed from club average × your %',
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',
   ].join(' · ');
   showNumbers();

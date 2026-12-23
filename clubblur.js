@@ -21,6 +21,12 @@ function clubBlur(frames, W, H, scale, hitAt, early = 120, late = 40) {
   });
   // Every column has its own noise: patterned floors and mat edges flicker more than plain ones.
   for (let c = 0; c < cols; c++) { const a = change.filter(Boolean).map(v => v[c]).sort((p, q) => p - q), mid = a[a.length >> 1]; for (const v of change) if (v) v[c] = Math.min(6, Math.max(0, v[c] / (mid + 1) - 1)); }
+  // A club passes over a place once. A shadow or a mat that slid stays there, before or after.
+  const raw = change.map(v => v && Float32Array.from(v));
+  for (let i = 0; i < n; i++) if (raw[i]) for (let c = 0; c < cols; c++) {
+    const at = j => raw[j] ? raw[j][c] : 0;
+    change[i][c] = Math.max(0, raw[i][c] - Math.max(Math.min(at(i - 1), at(i - 2)), Math.min(at(i + 1), at(i + 2))));
+  }
   const gaps = frames.slice(1).map((f, i) => f.t - frames[i].t).sort((p, q) => p - q), dt = gaps[gaps.length >> 1];
   if (!(dt > 3 && dt < 25)) return null;                               // at 30 fps a fast club crosses in two or three frames: too few to trust
   // Running sums make a prediction cheap to check.
@@ -38,11 +44,14 @@ function clubBlur(frames, W, H, scale, hitAt, early = 120, late = 40) {
     }
     return seen < 3 ? { s: 0 } : { s: (inside / cells - around / side) * Math.sqrt(cells), seen };
   }
-  const MPH = .44704 * scale / 1000; let best = { s: 0 };
+  const MPH = .44704 * scale / 1000; let best = { s: 0 }; const tops = [];
   for (let mph = 8; mph <= 130; mph *= 1.02) {
-    for (let at = hitAt - early; at <= hitAt + late; at += 2) for (const open of [1, .7, .4, .2]) { const r = rate(mph * MPH, at, open); if (r.s > best.s) best = { ...r, mph, impact: at }; }
+    let top = 0;
+    for (let at = hitAt - early; at <= hitAt + late; at += 2) for (const open of [1, .7, .4, .2]) { const r = rate(mph * MPH, at, open); top = Math.max(top, r.s); if (r.s > best.s) best = { ...r, mph, impact: at }; }
+    tops.push({ mph, s: top });
   }
   if (best.s < 8) return null;                                          // empty frames, hands and feet stay below 3; real and simulated clubs reach 14 or more
+  if (tops.some(q => Math.abs(Math.log(q.mph / best.mph)) > .5 && q.s > best.s * .87)) return null;      // a very different speed fits as well
   return { mph: best.mph, impact: best.impact, score: best.s };
 }
 if (typeof module !== 'undefined') module.exports = clubBlur;
