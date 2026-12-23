@@ -25,7 +25,7 @@ const Hole3D = (() => {
     return (x, y) => {
       const l = Courses.toLocal(h, [x, y]); let z = d.elevation(l.along, l.off);
       const q = Courses.bunkerQ(h, l.along, l.off); if (q < 1) z -= 0.9 * (1 - q * q);
-      for (const [a, o, hl, hw] of h.water) if (Math.abs(l.along - a) < hl && Math.abs(l.off - o) < hw) z -= 2.5;
+      for (const w of h.water) { const q = Courses.waterQ(h, w, l.along, l.off); if (q < 1) z -= 2.5 * Math.min(1, (1 - q) * 3); }   // sloping banks
       return z;
     };
   }
