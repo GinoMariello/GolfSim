@@ -98,6 +98,9 @@ body.expanded { overflow:hidden; }
 .camwrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 8px; overflow: hidden; max-width: 100%; }
 .camwrap video, .camwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .camwrap canvas { cursor: crosshair; }
+.qr { width: min(300px, 70vw); margin: 12px auto; background: #fff; border-radius: 12px; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: auto; }
+.pairing .code { font-size: 30px; }
 dialog.camview { width: min(960px, 96vw); max-width: none; }
 .camview .status { font-size: 19px; color: var(--chalk); }
 .camview img { display: block; width: min(100%, calc(62vh * var(--ar, 1.78))); margin: 8px auto; border-radius: 8px; }
@@ -345,6 +348,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
       <div class="row" style="justify-content:space-between">
         <span class="muted">Range code</span><span class="code" id="code">····</span>
       </div>
+      <button id="showPair" hidden>Show QR code</button>
       <p id="wifiHelp" class="muted" hidden>Open this same page on your phone, tap Use a computer screen, and type this code. The phone's camera view then opens here so you can line up the mat.</p>
       <div id="liveFeeds"></div>
       <ul class="devices" id="devices"><li>This screen</li></ul>
@@ -396,6 +400,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async></script>
 <script src="sim.js?v=bag1"></script>
 <script src="saves.js?v=3"></script>
 <script src="tutorial.js?v=3"></script>
@@ -403,7 +408,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="overhead.js?v=move5"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges2"></script>
-<script src="live-camera.js"></script>
+<script src="live-camera.js?v=2"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
 <script src="courses.js?v=look2"></script>
@@ -613,7 +618,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     else if(taps && [m.u,m.v].every(n=>Number.isFinite(n)&&n>=0&&n<=1)) tap(m.u,m.v);
   }
 
-  let stopFrames, wake, closed=false, stream, opened;
+  let stopFrames, wake, closed=false, stream, opened, seenAt=0;
   async function keepAwake(){
     if(closed || wake || !navigator.wakeLock || document.hidden) return;
     try {
@@ -656,7 +661,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     })
     .then(() => { overlay.parentElement.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight; })   // preview shows the whole frame, so taps land where they look
     .then(() => { if(!closed) loop(); })
-    .catch(err => { close(); publish?.({state:'Camera unavailable',fps:0}); statusEl.textContent = 'Camera unavailable: ' + err.message + '. Open over https and allow the camera.'; });
+    .catch(err => { close(); statusEl.textContent = 'Camera unavailable: ' + err.message + '. Open over https and allow the camera.'; publish?.({state:'Camera unavailable',fps:0,help:statusEl.textContent}); });
 
   function grab() { wctx.drawImage(video, 0, 0, W, H); return wctx.getImageData(0, 0, W, H).data; }
 
@@ -689,9 +694,10 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
         info.textContent=file ? fps+' frames per video second · '+now.toFixed(0)+' ms' : fps+' fps processed · '+(mode==='capture'?'Direct capture':'Preview frames')+
           (fps<55?' · Fast swings may be missed.':'')+(wake?'':' · Keep screen awake.');
       }
-      if(now-lastReport>=(file?250:publish&&taps?200:500)){
+      seenAt=Date.now();
+      if(now-lastReport>=(file?250:500)){
         guide.textContent=setupCheck(video,plane,fps)+(plane?.angled?(uncertain?' · Manual corners only. Check the outline or retap in better light.':' · Aligned to mat edges'):'');
-        if(!publish)lastReport=now;
+        lastReport=now;
       }
       if(scanner && plane && !waiting){
         const scanning=scanner.active;
@@ -718,10 +724,6 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
         step(now,frame);
       }
       if(now-lastDraw>=33){lastDraw=now;draw();}
-      if(publish && now-lastReport>=(file?250:publish&&taps?200:500)){
-        lastReport=now;
-        publish({fps,setup:!!taps,position:position.value,help:statusEl.textContent,check:guide.textContent,state:taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!fps?'Checking frame rate':!file && fps<55?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'});
-      }
     },()=>{
       close();statusEl.textContent='Camera stopped. Reload to reconnect.';
       publish?.({state:'Camera stopped',fps:0});
@@ -847,7 +849,14 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (lastMark) { ctx.fillStyle = '#ff4b3a'; ctx.beginPath(); ctx.arc(lastMark.cx * sx, lastMark.cy * sy, 5, 0, 7); ctx.fill(); }
   }
 
-  return { reset, close, remote, opened, scan:scanner?.scan };
+  // Asked for on a timer, so the computer keeps its picture even if the frame reader stalls.
+  function status(){
+    if(closed || !video.videoWidth) return null;
+    const live=Date.now()-seenAt<3000, rate=live?fps:0;
+    return {fps:rate,setup:!!taps,position:position.value,help:statusEl.textContent,check:live?guide.textContent:'The phone is not reading camera frames, so swings will be missed. Reload GolfSim on the phone.',
+      state:!live?'Not reading frames':taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!rate?'Checking frame rate':!file && rate<55?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'};
+  }
+  return { reset, close, remote, opened, status, scan:scanner?.scan };
 }
 
 // ---------- swing sensor: forearm rotation speed ----------
@@ -932,6 +941,24 @@ function suggestClub(club,method) {
   const b = document.createElement('button'); b.textContent = 'Use it'; b.onclick = () => { setClub(club, 'from camera'); p.hidden = true; };
   p.append(b);
 }
+// Scan to open this page on the phone, already joined to this computer.
+let pairing;
+function showPairing() {
+  const d = pairing = make('dialog', { className: 'sheet pairing' }); d.setAttribute('aria-labelledby', 'pairTitle'); d.onclose = () => { d.remove(); if (pairing === d) pairing = null; };
+  d.append(make('div', { className: 'head' }, make('h2', { id: 'pairTitle', textContent: 'Connect your phone' }), make('button', { textContent: 'Close', onclick: () => d.close() })),
+    make('p', { textContent: 'Point the iPhone camera at this code and tap the link. Allow the camera when it asks. Its view then opens here.' }),
+    make('div', { className: 'qr' }), make('p', {}, 'Or open this page on the phone, tap Use a computer screen and type ', make('b', { className: 'code', textContent: '····' })),
+    make('p', { className: 'muted', textContent: 'Use the same Wi-Fi on both. If the phone keeps saying it is connecting, open System Settings, Privacy & Security, Local Network on a Mac and turn on this browser.' }));
+  document.body.append(d); d.showModal(); fillPairing();
+}
+function fillPairing() {
+  const code = $('code').textContent;
+  if (!pairing || !/^[A-Z]{4}$/.test(code)) return;
+  pairing.querySelector('.code').textContent = code;
+  if (!window.qrcode) return;                    // the letters still work without the drawing library
+  const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?join=' + code); q.make();
+  pairing.querySelector('.qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: 'Code that opens GolfSim on the phone' });
+}
 function openRoom(code) {
   if (!window.Peer) { $('code').textContent = 'n/a'; $('shotSource').textContent = 'Linking unavailable offline. Single-device mode only.'; return; }
   const peer = new Peer(PREFIX + code);
@@ -940,7 +967,7 @@ function openRoom(code) {
     const retry=()=>{if(!peer.destroyed && peer.disconnected){try{peer.reconnect();}catch{}setTimeout(retry,3000);}};
     setTimeout(retry,1500);
   });
-  peer.on('open', () => { clearTimeout(stuck); $('code').textContent = code; });
+  peer.on('open', () => { clearTimeout(stuck); $('code').textContent = code; fillPairing(); });
   peer.on('error', e => { if (e.type === 'unavailable-id') { clearTimeout(stuck); peer.destroy(); openRoom(makeCode()); } });
   peer.on('connection', conn => {
     links.add(conn);
@@ -964,15 +991,20 @@ function openRoom(code) {
       image.hidden=true;
       const picture=typeof msg.preview==='string' && msg.preview.startsWith('data:image/jpeg;base64,') && msg.preview.length<600000 ? msg.preview : '';
       if(picture){image.src=picture; image.hidden=false;}
-      if(msg.setup && !asked) openView();
-      asked=!!msg.setup;
+      // Setup, or a camera that is not running. A phone page from before the camera view sends no position at all.
+      if(msg.fps && !msg.position) msg={...msg,help:'The phone has an old copy of GolfSim. Close its tab, open the page again and reconnect.'};
+      const needed=!!msg.setup || !msg.position;
+      if(needed && !asked) openView();
+      asked=needed;
       view?.show(msg,picture);
       clearTimeout(stale);
       stale=setTimeout(()=>{label.textContent='Camera paused · check phone'; image.hidden=true; view?.show({help:'Camera paused. Check the phone.'});},4000);
     }
     conn.on('data', msg => {
       if(msg.type==='ping'){conn.send({type:'pong'});return;}
-      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); conn.send({ type: 'club', club: $('club').value }); conn.send({ type: 'thr', value: knob('kThr') }); }
+      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices(); pairing?.close();
+        if(msg.role==='camera')setTimeout(()=>{if(!feed && conn.open)updateFeed({state:'Waiting for the camera',fps:0,help:'The phone is linked but its camera has not started. Look at the phone: tap Allow if it asks for the camera. Otherwise close its GolfSim tab, open the page again and reconnect.'});},4000);
+        conn.send({ type: 'club', club: $('club').value }); conn.send({ type: 'thr', value: knob('kThr') }); }
       else if(msg.type==='liveStatus') updateFeed(msg);
       else if (msg.type === 'club') setClub(msg.club, 'from phone');
       else if (msg.type === 'scanStatus' && devices.get(conn.peer)==='camera')showScanStatus(msg.message);
@@ -1022,7 +1054,7 @@ function cameraView(send, closed) {
 
 function listDevices() {
   $('rangeScan').hidden=$('autoLabel').hidden=!hostScan&&![...devices.values()].includes('camera');
-  $('wifiHelp').hidden=$('hostCam').checked || [...devices.values()].includes('camera');
+  $('showPair').hidden=$('wifiHelp').hidden=$('hostCam').checked || [...devices.values()].includes('camera');
   const ul = $('devices'); ul.textContent = '';
   const li = document.createElement('li'); li.textContent = 'This screen' + ($('hostCam').checked ? ' (camera)' : ''); ul.append(li);
   for (const role of devices.values()) { const l = document.createElement('li'); l.textContent = role === 'sensor' ? 'Swing sensor' : 'Extra camera'; ul.append(l); }
@@ -1636,7 +1668,7 @@ function join(code, role, statusEl, ready) {
   function reconnect(missing){
     if(ended||retry)return;
     statusEl.textContent=missing ? 'No computer found with code '+code+'. Keep GolfSim open there and check the code. Trying again. Reload to change code.'
-      : attempt>1 ? 'Still connecting to '+code+'. Put both devices on the same Wi-Fi and turn off any VPN or iCloud Private Relay.'
+      : attempt>1 ? 'Still connecting to '+code+'. Put both devices on the same Wi-Fi and turn off any VPN or iCloud Private Relay. If your browser is listed under Settings, Privacy & Security, Local Network, turn it on, here and on the computer.'
       : 'Reconnecting to '+code+' · Pause swings until linked. Reload to change code.';
     retry=setTimeout(connect,Math.min(12000,1000*2**Math.min(attempt++,4)));
     dispose();
@@ -1933,13 +1965,14 @@ playerChanged();
 
 $('clearMovie').onclick=()=>{$('movie').value='';};
 $('movie').onchange=()=>{if($('movie').files.length) $('hostCam').checked=true;};
-$('wifiHost').onclick = () => { $('hostCam').checked=false; startHost(); };
+$('wifiHost').onclick = () => { $('hostCam').checked=false; startHost(); showPairing(); };
 $('startHost').onclick = startHost;
 $('startSolo').onclick = () => { $('hostCam').checked=true; startHost(); $('hostCamCard').scrollIntoView(); };   // calibration comes first, and it's below the range on a phone
 const showJoin = () => { $('joinCard').hidden=false; $('joinCard').scrollIntoView({block:'nearest'}); $('codeCam').focus(); };
 $('showJoin').onclick = showJoin;
 // The same button does the right half of the pairing on each device: a touch device joins as the camera, a computer shows the code.
 $('startScreen').onclick = () => matchMedia('(pointer: coarse)').matches ? showJoin() : $('wifiHost').click();
+$('showPair').onclick = showPairing;
 $('endLive').onclick = () => location.reload();
 $('joinCam').onclick = () => {
   let thr = 60;   // follows the range screen's slider
@@ -1947,16 +1980,23 @@ $('joinCam').onclick = () => {
   if (join($('codeCam').value, 'camera', $('camLink'), (send,conn) => {
     const video=$('camVideo'), preview=document.createElement('canvas');
     let watching=false;
+    let latest={state:'Waiting for the camera',fps:0,help:'The phone is linked but its camera has not started. If the phone asks to use the camera, tap Allow.'}, sentAt=0, problem='';
+    // The computer hears about the camera even when no frames arrive, since nobody may be able to see this screen.
+    const fault = e => { problem='Phone camera problem: '+(e.message||e.reason?.message||e.reason||'unknown')+'. Reload GolfSim on the phone.'; };
+    addEventListener('error',fault); addEventListener('unhandledrejection',fault);
     const publish = status => {
+      latest={...status}; sentAt=Date.now();
       if(!conn.open || conn.bufferSize>0) return;
       const large=status.setup||watching;      // setup is done from the computer's picture; play only sends the small one if asked
-      if((large||$('sharePreview').checked) && video.videoWidth && (status.fps||status.setup)){
+      if((large||$('sharePreview').checked) && video.videoWidth && status.position){
         const k=(large?800:320)/Math.max(video.videoWidth,video.videoHeight);
         preview.width=Math.round(k*video.videoWidth); preview.height=Math.round(k*video.videoHeight);
         const ctx=preview.getContext('2d');
-        ctx.drawImage(video,0,0,preview.width,preview.height);
-        ctx.drawImage($('camOverlay'),0,0,preview.width,preview.height);
-        status.preview=preview.toDataURL('image/jpeg',0.55);
+        try {
+          ctx.drawImage(video,0,0,preview.width,preview.height);
+          ctx.drawImage($('camOverlay'),0,0,preview.width,preview.height);
+          status.preview=preview.toDataURL('image/jpeg',0.55);
+        } catch(e) { status.check='The phone could not send its picture: '+e.message; }
       }
       send({type:'liveStatus',...status});
     };
@@ -1966,9 +2006,21 @@ $('joinCam').onclick = () => {
     // Keep calibration and camera capture alive across data-channel retries.
     $('endLive').onclick=()=>{cam.close();conn.close();location.reload();};
     $('camBase').onclick = cam.reset;
+    setInterval(()=>{
+      if(!conn.open || document.hidden) return;
+      const now=cam.status(), gap=Date.now()-sentAt;
+      if(problem){if(now)now.check=problem;else latest.help=problem;}
+      if(now){if(gap>=(now.setup?200:500))publish(now);}
+      else if(gap>=1500){sentAt=Date.now();send({type:'liveStatus',...latest});}
+    },100);
     return cam.opened;
   })) $('camView').hidden = false;
 };
+const scanned = new URLSearchParams(location.search).get('join');
+if (/^[a-z]{4}$/i.test(scanned || '')) {
+  history.replaceState(null, '', location.pathname);       // a later reload starts normally
+  $('codeCam').value = scanned.toUpperCase(); $('joinCam').click();
+}
 $('joinSensor').onclick = () => {
   if (join($('codeSensor').value, 'sensor', $('sensorLink'), (send, conn) => {
     // club picker: tap a club, or scan the sole with this phone's camera; follows the range's choice too

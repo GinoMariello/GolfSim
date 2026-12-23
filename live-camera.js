@@ -3,7 +3,7 @@
 function watchCamera(video, consume, interrupted) {
   const source = video.srcObject?.getVideoTracks?.()[0];
   let stopped = false, reader, worker, clone, callback, timeout, mode;
-  let previous = -Infinity;
+  let previous = -Infinity, still = 0;
   const release = () => {
     clearTimeout(timeout);
     reader?.cancel().catch(()=>{});
@@ -22,14 +22,18 @@ function watchCamera(video, consume, interrupted) {
     mode='preview';
     release();
     previous=-Infinity;
-    function tick(_,meta){
+    function tick(now,meta){
       if(stopped) return;
-      const ms=(meta?.mediaTime ?? video.currentTime)*1000;
+      callback=video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);   // first, so one bad frame cannot end the feed
+      let ms=(meta?.mediaTime ?? video.currentTime)*1000;
+      // Some phones give live video a media clock that stands still or restarts. Use the display clock then.
+      if(still>=30 && source) ms=now;
+      else if(ms<=previous){if(++still===30)previous=-Infinity;}
+      else still=0;
       if(ms>previous && video.videoWidth){
         previous=ms;
         consume(video,ms,mode);
       }
-      callback=video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
     }
     tick();
   }

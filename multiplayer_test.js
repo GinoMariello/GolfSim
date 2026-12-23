@@ -2,7 +2,7 @@
 // messages, game physics and scorecard controls. Skip only animation waits.
 (()=>{
   const check=(ok,why)=>{if(!ok)throw Error(why);};
-  $('wifiHost').click();$('tabCourse').click();
+  $('wifiHost').click();pairing?.remove();$('tabCourse').click();
   const original=Math.random;
   let seed=91;
   Math.random=()=> (seed=seed*16807%2147483647)/2147483647;

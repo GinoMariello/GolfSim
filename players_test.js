@@ -18,7 +18,7 @@
     check(!tut.querySelector('[data-dot]')&&/That’s it/.test(tut.textContent),'corner practice');
     next();next();next();check(tut.querySelector('[data-x=next]').textContent==='Done','last step');next();
     await new Promise(r=>setTimeout(r,50));check(saves.player.taught&&!document.querySelector('.tutorial'),'tutorial done');
-    $('wifiHost').click();
+    $('wifiHost').click();pairing?.remove();
     check(!practice.shots.length,'example shot is not counted');
     // Range: measured swings are saved, demos are not
     swing(76);check(practice.shots.length===1&&saves.player.shots.length===1,'measured shot saved');
