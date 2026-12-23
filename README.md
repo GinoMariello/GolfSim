@@ -215,7 +215,7 @@ flight inputs. Missing lateral magnitudes are left blank.
 
 ### Tripod rehearsal and fullscreen play
 
-Open Course, select 3D, then select Fullscreen or press F. Escape returns to the regular layout. Club selection, aim, putting and hole advancement stay available in the expanded view.
+Open Course (it opens in 3D; the 2D button shows the map), then select Fullscreen or press F. Escape returns to the regular layout. Club selection, aim, putting and hole advancement stay available in the expanded view.
 
 Serve this folder locally with `python3 -m http.server 8771 --bind 127.0.0.1` and open http://127.0.0.1:8771/tripod_test.html in Chrome. Add `?modes=clean,silver` to run only some conditions. The harness feeds synthetic frames and timestamps through the camera workflow. The expected speed and direction are used only for rendering and scoring. Inspect the summary or use `window.results` for individual trials. A mark without a speed is an unscored reading.
 

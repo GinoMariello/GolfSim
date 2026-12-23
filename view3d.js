@@ -8,6 +8,9 @@ const View3D = (() => {
   let pathSegs = [], tufts = null, flag = null, flagBase = null, waters = [], lastArgs = null, camCur = null, lastT = 0, holeRef = null, tuftAt = '';
   const uTime = { value: 0 }, sunView = { value: null };
   const BALL_R = 0.0233, PEG = 0.025;     // 1.68-inch ball radius and tee peg height, in yards
+  let askedAt = 0, drawnAt = 0, asked = false;
+  let thin = 1, slowTime = 0, slowFrames = 0;     // share of blades drawn, lowered on devices that can't keep up
+  let blades = null, bladesAt = '', grid = null, field = null;
   let birds = [], lieTex = null, skyLight = null, peg, blob, leafTex, barkTex, pmrem; const foliage = {};
   let leafAtlas = null, photoBark = null, assetsReady = false, ezTemplates = null, treeLOD = null, grassModel = null;
   const EZ_ASSETS = 'https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/src/app/public/';   // MIT, from the ez-tree package
@@ -18,20 +21,27 @@ const View3D = (() => {
     s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       objectNormal = normalize(mix(objectNormal, normalize(vec3(position.x, 0.7 * length(position.xz) + 0.01, position.z)), 0.85));`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.72);');
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.84);');
   }
   // Wind: bend a mesh's vertices sideways by height, phase-shifted by where each instance stands.
   function sway(material, amp, leaf = false) {
     material.onBeforeCompile = s => {
       s.uniforms.uTime = uTime;
-      if (leaf === 'crown') roundCrown(s);
+      if (leaf === 'crown') { roundCrown(s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -0.8);'); }
       if (leaf === 'turf') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');   // both sides lit alike
       else if (leaf) {
         s.uniforms.sunView = sunView;
         s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>',
-          'diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + clamp(length(vViewPosition) / 45.0, 0.0, 2.5)));\n#include <alphatest_fragment>');
+          'diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + clamp((length(vViewPosition) - 22.0) / 45.0, 0.0, 2.5)));\n#include <alphatest_fragment>');
         s.fragmentShader = 'uniform vec3 sunView;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
           float back = pow(max(dot(-normalize(vViewPosition), sunView), 0.0), 5.0);
+          ${leaf === 'crown' ? `
+          vec3 card = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));                // each leaf catches the light its own way up close
+          float facing = dot(card, sunView), closeUp = 1.0 - smoothstep(35.0, 90.0, length(vViewPosition));
+          float gloss = pow(max(dot(card, normalize(sunView + normalize(vViewPosition))), 0.0), 24.0);
+          outgoingLight *= mix(1.0, 0.68 + 0.62 * max(facing, 0.0), closeUp);
+          outgoingLight += diffuseColor.rgb * (vec3(1.25, 1.3, 0.35) * max(-facing, 0.0) * 0.55 + vec3(0.9, 1.0, 1.05) * gloss * 0.7) * closeUp * clamp(dot(reflectedLight.directDiffuse, vec3(2.0)) , 0.0, 1.0);
+          ` : ''}
           outgoingLight += diffuseColor.rgb * vec3(1.0, 1.08, 0.5) * back * 0.9;
           #include <opaque_fragment>`);
       }
@@ -69,7 +79,7 @@ const View3D = (() => {
   // Season colors multiplied over a tree's own leaves, one picked per tree.
   const LEAVES = {
     alpine: { birch: [[1.7, 1.35, 0.8], [1.5, 1.25, 0.8]] },
-    parkland: { birch: [[0.42, 0.88, 0.75], [0.5, 0.95, 0.75], [0.36, 0.78, 0.7]] },   // the birch photo is golden; summer courses want green
+    parkland: { summer: [[1.05, 0.88, 0.8], [0.9, 0.8, 0.8], [1.2, 0.95, 0.75]] },
     autumn: { oak: [[2.6, 0.8, 0.45], [3, 1.2, 0.4], [2.1, 0.5, 0.4]], birch: [[2.4, 1.5, 0.35], [2.7, 1.2, 0.35]] },
     winter: { pine: [[2.3, 2.2, 3.2], [1.6, 1.6, 2.2]] },
   };
@@ -325,7 +335,7 @@ const View3D = (() => {
   }
   function makeEzTemplates({ Tree }) {
     const THREE = T(), out = {}, box = new THREE.Box3();
-    const spec = { tall: ['Pine Large', 'Pine Large'], oak: ['Oak Medium', 'Oak Large'], birch: ['Aspen Medium', 'Aspen Large'], pine: ['Pine Medium', 'Pine Large'] };
+    const spec = { summer: ['Aspen Medium', 'Aspen Large'], tall: ['Pine Large', 'Pine Large'], oak: ['Oak Medium', 'Oak Large'], birch: ['Aspen Medium', 'Aspen Large'], pine: ['Pine Medium', 'Pine Large'] };
     for (const [kind, presets] of Object.entries(spec)) out[kind] = presets.flatMap((p, i) => [0, 1].map(j => {
       const t = new Tree(); t.loadPreset(p); t.options.seed = 101 + i * 37 + j * 911;
       const L = t.options.leaves;
@@ -335,11 +345,13 @@ const View3D = (() => {
         t.options.type = 'deciduous'; L.count = 9; L.size = 4.2; L.start = 0.15; L.angle = 40;
       }
       if (kind === 'pine') { L.count = Math.round(L.count * 1.4); L.size *= 1.35; }
-      if (kind === 'birch') { L.count = Math.round(L.count * 1.8); L.size *= 1.15; }
-      if (kind === 'oak') L.size *= 1.12;
+      if (kind === 'birch' || kind === 'summer') { L.count = Math.round(L.count * 2.4); L.size *= 0.95; }
+      if (kind === 'summer') L.type = 'ash';             // the aspen photo is golden; summer courses get green leaves
+      if (kind === 'oak') { L.count = Math.round(L.count * 1.3); L.size *= 0.98; }
       t.generate();
       box.setFromObject(t);
       const lmat = Array.isArray(t.leavesMesh.material) ? t.leavesMesh.material[0] : t.leavesMesh.material;
+      if (lmat.map) lmat.map.anisotropy = 8;
       // ez-tree's own leaf shader ignores per-instance placement, so leaves get our material (same photo leaves, our wind + backlight)
       const leafMat = sway(new THREE.MeshLambertMaterial({ map: lmat.map, color: lmat.color, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true }), 0.004, 'crown');
       hollow(t.leavesMesh.geometry);
@@ -436,7 +448,7 @@ const View3D = (() => {
     a.needsUpdate = true; m.geometry.setDrawRange(0, n > 1 ? (n - 1) * 6 : 0);
   }
 
-  function init(canvas) {
+  function init(canvas, onReady) {
     const THREE = T();
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     sunView.value = new THREE.Vector3(0, 1, 0); naturalGreens();
@@ -552,7 +564,7 @@ const View3D = (() => {
         for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 128) { const k = new (T().Color)().setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255, T().SRGBColorSpace); sum[0] += k.r; sum[1] += k.g; sum[2] += k.b; sum[3]++; }
         grassModel = { geo, map: m.material.map, mean: sum.slice(0, 3).map(v => Math.max(0.01, v / (sum[3] || 1))) };
       }).catch(() => {});
-    Promise.all([photos, ez, turf, blades]).finally(() => { assetsReady = true; });
+    Promise.all([photos, ez, turf, blades]).finally(() => { assetsReady = true; onReady?.(); });
     // broadcast-style tracer: soft red glow, solid red line, hot pale center — camera-facing ribbons that taper with distance
     tracer = [makeRibbon(0xff3a22, 0.1, true), makeRibbon(0xff2a18, 0.95, false), makeRibbon(0xffd8c8, 0.8, false)];
     aimLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 3, gapSize: 3, transparent: true, opacity: 0.8 }));
@@ -563,7 +575,9 @@ const View3D = (() => {
     const tick = t => {
       uTime.value = t / 1000;
       if (ezTemplates) for (const list of Object.values(ezTemplates)) for (const tpl of list) tpl.tree.update(uTime.value);   // wind
-      if (lastArgs && !renderer.domElement.hidden && document.visibilityState === 'visible') render(...lastArgs);
+      const resting = t - askedAt > 3000 && t - drawnAt < 30;                                  // nothing moving but the wind: half the frames, less heat and battery
+      if (asked) asked = false;                         // the shot animation already drew this frame
+      else if (lastArgs && !resting && !renderer.domElement.hidden && document.visibilityState === 'visible') { drawnAt = t; render(...lastArgs); }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -585,9 +599,72 @@ const View3D = (() => {
     g.computeVertexNormals();
     return g;
   }
+  // Real blades of grass around the player: one patch of blades repeated over the ground's own grid cells. The graphics chip places
+  // each blade exactly on the ground, colors it from the painted map, and thins them out with distance into the plain turf.
+  const FIELD = () => innerWidth < 800 ? { r: 15, per: 700 } : { r: 21, per: 1300 };      // reach in yards, blades per square yard
+  const BLADE_HT = { green: 0.006, tee: 0.014, fairway: 0.017, cut: 0.04, rough: 0.085, trees: 0.075, ob: 0.075 };
+  function makeBlades(cell) {
+    const THREE = T(), F = FIELD(), n = Math.round(F.per * cell * cell), g = new THREE.InstancedBufferGeometry(), p = [], root = [], rnd = [], cap = 700;
+    for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random()], b = [i / n, Math.random(), Math.random(), Math.random()]; for (const q of [[-1, 0, 0], [1, 0, 0], [0, 1, 0]]) { p.push(...q); root.push(...a); rnd.push(...b); } }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3));
+    g.setAttribute('root', new THREE.Float32BufferAttribute(root, 2)); g.setAttribute('rnd', new THREE.Float32BufferAttribute(rnd, 4));
+    for (const [k, size] of [['iAt', 2], ['iZ', 4], ['iH', 4], ['iS', 4]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size));
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, field, { uTime });
+      s.vertexShader = `uniform float uTime, reach, cell; uniform vec2 fieldAt; uniform vec3 ballAt; uniform vec4 lieArea; uniform sampler2D lieMap;
+        attribute vec2 root, iAt; attribute vec4 rnd, iZ, iH, iS; varying vec3 vBlade; vec3 bladeAt;
+        float cellMix(vec4 c) { return root.x + root.y <= 1.0 ? c.x + root.x * (c.y - c.x) + root.y * (c.z - c.x) : c.w + (1.0 - root.x) * (c.z - c.w) + (1.0 - root.y) * (c.y - c.w); }
+      ` + s.vertexShader.replace('#include <beginnormal_vertex>', `
+        vec2 at = iAt + root * cell; float away = distance(at, fieldAt), tip = position.y;
+        vec3 turf = texture2D(lieMap, (at - lieArea.xy) / lieArea.zw).rgb;
+        float keep = clamp((reach - away) / (reach - 7.0), 0.0, 1.0);                       // thinner with distance
+        float ht = cellMix(iH) * (0.6 + 0.75 * rnd.y) * smoothstep(0.0, 0.2, keep - rnd.x) * step(dot(turf, vec3(0.33)), 0.5);   // none on sand or snow
+        float ang = rnd.z * 6.2832; vec2 lean = vec2(cos(ang), sin(ang)) * ht * (0.25 + 0.7 * rnd.w);
+        lean += vec2(1.0, 0.4) * ht * 0.16 * sin(uTime * 2.1 + at.x * 0.7 + at.y * 0.5);
+        vec3 stand = vec3(at.x, cellMix(iZ), -at.y), side = normalize(cross(stand - cameraPosition, vec3(0.0, 1.0, 0.0)));
+        float wide = ht > 0.0005 ? max(0.0028 + ht * 0.03, away * 0.00062) : 0.0;
+        bladeAt = stand + side * position.x * wide + vec3(lean.x, ht, -lean.y) * tip;
+        vec3 objectNormal = normalize(vec3(cos(ang) * 0.45, 1.0, sin(ang) * 0.45));
+        float near = smoothstep(0.015, 0.085, distance(stand.xz, ballAt.xz) - ballAt.y);    // soft shade where the ball sits
+        vBlade = turf * cellMix(iS) * mix(0.5, 1.34, tip) * (0.76 + 0.48 * rnd.y) * mix(0.5, 1.0, near);
+        vBlade *= mix(vec3(1.0), rnd.w > 0.94 ? vec3(1.7, 1.35, 1.0) : vec3(0.94 + 0.16 * rnd.z, 1.0, 0.92), 1.0);        // a few dry blades`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = bladeAt;');
+      s.fragmentShader = 'varying vec3 vBlade;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vBlade;')
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
+    };
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.userData.cap = cap; return mesh;
+  }
+  function plantBlades(Courses, h, from, look) {
+    const cx = from.x, cy = -from.z, dir = Math.atan2(-(look.z - from.z), look.x - from.x), key = [cx.toFixed(1), cy.toFixed(1), dir.toFixed(1)].join();
+    if (!blades || key === bladesAt) return; bladesAt = key;
+    const { x0, y0, st, nx, ny, pos, col } = grid, reach = field.reach.value, half = Math.min(1.5, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.35), seen = new Map(), A = blades.geometry.attributes;
+    field.fieldAt.value.set(cx, cy);
+    const height = (i, j) => {
+      const k = j * nx + i; if (seen.has(k)) return seen.get(k);
+      const x = x0 + i * st, y = y0 + j * st, lie = Courses.lieAt(h, [x, y]), wild = lie === 'rough' || lie === 'trees' || lie === 'ob' || lie === 'cut';
+      let ht = BLADE_HT[lie] || 0;
+      if (wild && (h.style === 'winter' || h.style === 'desert' && lie !== 'cut' || h.style === 'tropical' && lie === 'ob')) ht = 0;
+      else if (wild && h.style === 'links') ht *= 1.7;
+      if (ht && pathSegs.some(([p, q]) => { const dx = q[0] - p[0], dy = q[1] - p[1], u = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] + dx * u - x, p[1] + dy * u - y) < 2.4; })) ht = 0;
+      seen.set(k, ht); return ht;
+    };
+    let n = 0; const ci = Math.floor((cx - x0) / st), cj = Math.floor((cy - y0) / st), span = Math.ceil(reach / st);
+    for (let j = Math.max(0, cj - span); j <= Math.min(ny - 2, cj + span); j++) for (let i = Math.max(0, ci - span); i <= Math.min(nx - 2, ci + span); i++) {
+      const dx = x0 + (i + 0.5) * st - cx, dy = y0 + (j + 0.5) * st - cy, away = Math.hypot(dx, dy);
+      let turn = Math.abs(Math.atan2(dy, dx) - dir); if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      if (away > reach + st || away > 4 && turn > half || n >= blades.userData.cap) continue;
+      const c = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]], hs = c.map(q => height(...q)); if (!Math.max(...hs)) continue;
+      A.iAt.setXY(n, x0 + i * st, y0 + j * st); A.iH.setXYZW(n, ...hs);
+      A.iZ.setXYZW(n, ...c.map(([a, b]) => pos[(b * nx + a) * 3 + 1])); A.iS.setXYZW(n++, ...c.map(([a, b]) => col[(b * nx + a) * 3 + 1]));
+    }
+    blades.geometry.instanceCount = n; for (const k of ['iAt', 'iZ', 'iH', 'iS']) A[k].needsUpdate = true;
+  }
+
   function scatterTufts(Courses, h, around) {
     const key = Math.round(around[0] / 10) + ',' + Math.round(around[1] / 10);
     if (key === tuftAt || !tufts) return; tuftAt = key;
+    if (grassModel && h.style !== 'links' && h.style !== 'desert') { tufts.count = 0; return; }      // clumps suit dunes and scrub; kept rough is an even carpet of blades
     const THREE = T(), dummy = new THREE.Object3D(), c = new THREE.Color();
     let s = Math.abs(Math.round(around[0] * 13 + around[1] * 7)) + 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const links = h.style === 'links' || h.style === 'desert', base = links ? 0xb2a86e : 0x3d7a33;
@@ -604,7 +681,7 @@ const View3D = (() => {
       const ht = (lie === 'cut' ? 0.12 : links ? 0.55 : 0.2) * (0.6 + rnd() * 0.8) * Math.min(1, (1 - r / 85) * 4), wide = grassModel ? 0.9 : 1.4;
       dummy.position.copy(V(x, y, groundAt(x, y) - 0.02)); dummy.rotation.set(0, rnd() * 6.3, 0); dummy.scale.set(ht * wide, ht, ht * wide);
       dummy.updateMatrix(); tufts.setMatrixAt(n, dummy.matrix);
-      if (grassModel) { const [r0, g0, b0] = grassModel.mean, k = 0.86 + rnd() * 0.3; c.set(h.style === 'desert' ? 0x8f8c52 : LIE_COLOR[lie]); tufts.setColorAt(n++, c.setRGB(c.r / r0 * k * (0.95 + rnd() * 0.2), c.g / g0 * k, c.b / b0 * k)); }
+      if (grassModel) { const [r0, g0, b0] = grassModel.mean, k = 0.7 + rnd() * 0.3; c.set(h.style === 'desert' ? 0x8f8c52 : LIE_COLOR[lie]); tufts.setColorAt(n++, c.setRGB(c.r / r0 * k * (0.95 + rnd() * 0.2), c.g / g0 * k, c.b / b0 * k)); }
       else tufts.setColorAt(n++, c.set(base).offsetHSL((rnd() - 0.5) * 0.04, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.1));
     }
     tufts.count = n; tufts.instanceMatrix.needsUpdate = true; if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
@@ -634,12 +711,14 @@ const View3D = (() => {
         #include <fog_pars_fragment>
         void main() {
           vec2 rip = vec2(sin(vWorld.x * 0.35 + uTime * 1.3) + sin(vWorld.z * 0.52 - uTime * 0.9),
-                          cos(vWorld.z * 0.33 + uTime * 1.1) + sin(vWorld.x * 0.61 + uTime * 0.7)) * 0.006;
+                          cos(vWorld.z * 0.33 + uTime * 1.1) + sin(vWorld.x * 0.61 + uTime * 0.7)) * 0.004
+            + vec2(sin(dot(vWorld.xz, vec2(1.9, 1.1)) + uTime * 2.0), sin(dot(vWorld.xz, vec2(-1.3, 2.4)) - uTime * 1.6)) * 0.0025;
           vec4 uv = vUv; uv.xy += rip * uv.w;
           vec3 refl = texture2DProj(tReflect, uv).rgb;
           vec3 view = normalize(camPos - vWorld);
           float fres = 0.2 + 0.5 * pow(1.0 - max(view.y, 0.0), 4.0);
-          float sparkle = pow(max(0.0, sin(vWorld.x * 1.7 + uTime * 2.1) * sin(vWorld.z * 1.3 - uTime * 1.7)), 24.0) * 0.35;
+          vec2 p = vWorld.xz; float chop = sin(dot(p, vec2(1.7, 0.6)) + uTime * 2.1) + sin(dot(p, vec2(-0.9, 2.3)) - uTime * 1.7) + sin(dot(p, vec2(3.1, -1.9)) + uTime * 2.6) + sin(dot(p, vec2(4.7, 3.3)) - uTime * 3.1);
+          float sparkle = pow(max(0.0, chop * 0.25), 12.0) * 0.22;
           gl_FragColor = vec4(mix(waterColor, refl * vec3(0.7, 0.82, 0.95), fres) + sparkle, 0.97);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -660,7 +739,7 @@ const View3D = (() => {
     const THREE = T(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const look = new THREE.Vector3(); camera.getWorldDirection(look).add(camera.position);
     const w = Math.max(256, renderer.domElement.width >> 1), ht = Math.max(256, renderer.domElement.height >> 1);
-    waters.forEach(wa => wa.mesh.visible = false);
+    waters.forEach(wa => wa.mesh.visible = false); if (blades) blades.visible = false;       // too fine to see in a reflection
     renderer.shadowMap.autoUpdate = false;
     const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
     renderer.setClearColor(scene.fog.color, 1);                                   // nothing to mirror → hazy sky, not black
@@ -680,6 +759,7 @@ const View3D = (() => {
     renderer.setRenderTarget(null); renderer.clippingPlanes = []; renderer.setClearColor(prevClear, prevAlpha);
     renderer.shadowMap.autoUpdate = true;
     waters.forEach(wa => wa.mesh.visible = true);
+    if (blades) blades.visible = true;
   }
 
   // Fallback scenery for holes nobody has dressed yet.
@@ -860,15 +940,22 @@ const View3D = (() => {
     const tm = new THREE.MeshLambertMaterial({ vertexColors: true, map: grassTex });
     lieTex?.dispose(); lieTex = groundMap(Courses, h, d, x0, x1, y0, y1);        // one large picture per hole: free the last one
     const ground = lieTex;
+    // the blade field belongs to this hole's ground
+    grid = { x0, y0, st, nx, ny, pos, col }; bladesAt = '';
+    field = { reach: { value: FIELD().r }, cell: { value: st }, fieldAt: { value: new THREE.Vector2(1e6, 1e6) }, ballAt: { value: new THREE.Vector3(0, 0, 0) }, lieMap: { value: ground }, lieArea: { value: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0) } };
+    const here = field;
+    blades = makeBlades(st); group.add(blades);
     tm.onBeforeCompile = sh => {                 // sample the grass at two scales so close-up detail doesn't tile
-      sh.uniforms.lieTex = { value: ground }; sh.uniforms.area = { value: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0) };
+      sh.uniforms.fieldAt = here.fieldAt; sh.uniforms.reach = here.reach; sh.uniforms.lieTex = { value: ground }; sh.uniforms.area = { value: new THREE.Vector4(x0, y0, x1 - x0, y1 - y0) };
       sh.vertexShader = 'varying vec2 vWorld;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = vec2(position.x, -position.z);');
-      sh.fragmentShader = 'uniform sampler2D lieTex; uniform vec4 area; varying vec2 vWorld;\n' + sh.fragmentShader;
+      sh.fragmentShader = 'uniform vec2 fieldAt; uniform float reach; uniform sampler2D lieTex; uniform vec4 area; varying vec2 vWorld;\n' + sh.fragmentShader;
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
         vec3 grain=clamp(1.+(mix(texture2D(map,vMapUv*7.3).rgb,texture2D(map,mat2(1.9,.8,-.8,1.9)*vMapUv).rgb,.4)-.82)*2.1,.35,1.7);   // mown turf is fine speckle
         vec3 broad=texture2D(map,mat2(.18,.14,-.14,.18)*vMapUv+.37).rgb;
         vec2 ragged=(broad.rg-.8)*1.1;                                   // grass grows over an edge unevenly
-        diffuseColor.rgb *= texture2D(lieTex,(vWorld+ragged-area.xy)/area.zw).rgb;
+        vec3 turf=texture2D(lieTex,(vWorld+ragged-area.xy)/area.zw).rgb;
+        turf*=mix(1.,mix(.74,1.,smoothstep(reach*.3,reach*.95,distance(vWorld,fieldAt))),smoothstep(0.,.03,turf.g-turf.r));   // shaded thatch between the blades
+        diffuseColor.rgb *= turf;
         diffuseColor.rgb *= mix(vec3(.9),grain*mix(vec3(.85),broad,.5),.62)*1.08;
       #endif`);
     };
@@ -923,7 +1010,7 @@ const View3D = (() => {
       // forest (or dune scrub) carrying on past the course boundary, simple shapes since it's all far away
       const N = desert || isle ? 0 : links ? 500 : 2600, fd = new THREE.Object3D(), fc = new THREE.Color();
       if (ezTemplates) {                       // camera-facing pictures of the real trees
-        const pool = links || winter ? ezTemplates.pine : [...(alpine ? ezTemplates.pine : ezTemplates.tall), ...ezTemplates.oak, ...ezTemplates.birch];
+        const pool = links || winter ? ezTemplates.pine : [...(alpine ? ezTemplates.pine : ezTemplates.tall), ...ezTemplates.oak, ...(alpine || autumn ? ezTemplates.birch : ezTemplates.summer)];
         const lists = new Map(pool.map(t => [t, []]));
         let fs = (h.seed || 3) * 7 + 1; const fr = () => (fs = (fs * 16807) % 2147483647) / 2147483647;
         for (let i = 0, n = 0; i < N * 3 && n < N; i++) {
@@ -1007,7 +1094,7 @@ const View3D = (() => {
       treeLOD = { items: [], meshes: new Map(), at: null };
       const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
       trees.forEach(([a, o, ht, kind]) => {
-        const vars = ezTemplates[kind === 'pine' && !['alpine', 'winter'].includes(h.style) && rnd() < 0.7 ? 'tall' : kind] || ezTemplates.oak, tpl = vars[Math.floor(rnd() * vars.length)], im = tpl.impostor;
+        const vars = ezTemplates[kind === 'pine' && !['alpine', 'winter'].includes(h.style) && rnd() < 0.7 ? 'tall' : kind === 'birch' && !['alpine', 'autumn', 'winter'].includes(h.style) ? 'summer' : kind] || ezTemplates.oak, tpl = vars[Math.floor(rnd() * vars.length)], im = tpl.impostor;
         const [x, y] = Courses.fromLocal(h, a, o), z = groundAt(x, y), sc = ht / tpl.height * (0.9 + rnd() * 0.2);
         dummy.position.copy(V(x, y, z - tpl.base * sc - 0.15)); dummy.rotation.set(0, rnd() * Math.PI * 2, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
         const full = dummy.matrix.clone();
@@ -1281,6 +1368,10 @@ const View3D = (() => {
     setRibbon(tracer[0], trace, d => core(d) * 2); setRibbon(tracer[1], trace, core); setRibbon(tracer[2], trace, d => core(d) * 0.35);
 
     // grass where the camera is looking, a waving flag, then reflections and the frame
+    field.ballAt.value.set(ball.position.x, ball.visible ? ball.scale.x * BALL_R * 0.6 : -1, ball.position.z);
+    if (animating && wasAnimating && dt < 0.1) { slowTime += dt; if (++slowFrames === 45) { if (slowTime / 45 > 1 / 40 && thin > 0.2) thin /= 2; slowTime = slowFrames = 0; } }
+    blades.geometry.setDrawRange(0, 3 * Math.floor(blades.geometry.attributes.position.count / 3 * thin));
+    if (!animating) plantBlades(Courses, h, camFrom.pos, camFrom.look);
     if (!animating) scatterTufts(Courses, h, (() => { const p = camFrom.pos, dx = camFrom.look.x - p.x, dz = camFrom.look.z - p.z, L = Math.hypot(dx, dz) || 1, f = Math.min(34, L); return [p.x + dx / L * f, -(p.z + dz / L * f)]; })());
     if (flag) {
       const a = flag.geometry.attributes.position, t = uTime.value;
@@ -1309,5 +1400,5 @@ const View3D = (() => {
   }
 
   const setCamMode = m => { camMode = m; shotCam = null; };
-  return { init, render, pick, setCamMode };
+  return { init, render: (...args) => { askedAt = performance.now(); return asked = render(...args); }, pick, setCamMode, get ready() { return assetsReady; } };
 })();
