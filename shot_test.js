@@ -51,7 +51,8 @@
     cam({},-.7);check($('vStrike').textContent==='Toe','right-handed toe');
     $('kHand').value='left';cam({},.7);check($('vStrike').textContent==='Toe','left-handed toe');
     shot=null;cam(low);check(!pending&&!shot,'no speed and no sensor must not count');
-    cam({...low,estimate:true});check(!pending&&shot?.clubSpeed===76&&/usual/.test(source()),'a hit too blurred to time uses the usual speed');shot=null;
+    cam({...low,estimate:true});check(!pending&&shot?.clubSpeed===76&&/usual|last/.test(source()),'a hit too blurred to time still counts');
+    cam({speedMph:31});shot=null;cam({...low,estimate:true});check(shot?.clubSpeed===31&&/last/.test(source()),'and goes like the last one measured');delete lastSpeed[activePlayer+$('club').value];shot=null;
     devices.set('test','sensor');
     const peak=800,mph=peak/100*knob('kSensorK');
     cam(low);check(pending&&!shot,'wait for the sensor');
