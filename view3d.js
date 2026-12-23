@@ -49,6 +49,9 @@ const View3D = (() => {
     parkland: { fairway: 0x6da94c, cut: 0x3f8a3c, green: 0x5cb553, tee: 0x6da94c, rough: 0x447733, trees: 0x2a5527, ob: 0x264d24, bunker: 0xe6d7a8, water: 0x2a5873 },
     // links: firm, tawny fescue and marram-covered dunes instead of forest floor
     links: { fairway: 0x77a04c, cut: 0x7e9a52, green: 0x62b055, tee: 0x77a04c, rough: 0x96a05c, trees: 0xbcaa76, ob: 0xae9e6c, bunker: 0xeadfb2, water: 0x2f6680 },
+    // desert: watered turf cut into red ground; alpine: cooler, darker grass under grey peaks
+    desert: { fairway: 0x74a94a, cut: 0x86a052, green: 0x62b850, tee: 0x74a94a, rough: 0xc08a58, trees: 0xb9764a, ob: 0xae6a42, bunker: 0xf2e2bd, water: 0x2f6f86 },
+    alpine: { fairway: 0x68a654, cut: 0x3f8547, green: 0x5bb35c, tee: 0x68a654, rough: 0x42703f, trees: 0x2b5134, ob: 0x2a4a33, bunker: 0xe9e2cf, water: 0x2b6a86 },
   };
   const TREE = {   // crown color, trunk color, trunk share of height
     pine: [0x3a6c3c, 0x4e3a2a, 0.28], oak: [0x4a7d36, 0x56412f, 0.42], birch: [0x86b155, 0xd8d4c8, 0.38],
@@ -528,13 +531,13 @@ const View3D = (() => {
     if (key === tuftAt || !tufts) return; tuftAt = key;
     const THREE = T(), dummy = new THREE.Object3D(), c = new THREE.Color();
     let s = Math.abs(Math.round(around[0] * 13 + around[1] * 7)) + 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const links = h.style === 'links', base = links ? 0xb2a86e : 0x3d7a33;
+    const links = h.style === 'links' || h.style === 'desert', base = links ? 0xb2a86e : 0x3d7a33;
     let n = 0;
     for (let i = 0; i < tufts.instanceMatrix.count; i++) {
       const r = 85 * (grassModel ? rnd() ** 1.3 : Math.sqrt(rnd())), t = rnd() * Math.PI * 2,   // denser near the camera
         x = around[0] + Math.cos(t) * r, y = around[1] + Math.sin(t) * r;
       const lie = Courses.lieAt(h, [x, y]);
-      if (!['rough', 'cut', 'trees', 'ob'].includes(lie)) continue;
+      if (!['rough', 'cut', 'trees', 'ob'].includes(lie) || h.style === 'desert' && rnd() > 0.16) continue;   // dry ground: a few tufts
       if (pathSegs.some(([p, q]) => {                                     // keep the cart path clear
         const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
         return Math.hypot(p[0] + dx * u - x, p[1] + dy * u - y) < 1.8;
@@ -628,6 +631,14 @@ const View3D = (() => {
     return { name: '', guide: '', time: 'noon', elevation: (a, o) => 1.5 * Math.sin(a / 60) + 0.002 * o * o, trees, rocks: [], path: [] };
   }
 
+  // The range is dead flat, so 3D shows exactly what the numbers say, with trees down both sides and behind.
+  function rangeData(h) {
+    let s = 4711; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, trees = [];
+    for (let a = -10; a < h.len + 40; a += 7) for (const side of [-1, 1]) trees.push([a + rnd() * 5, side * (66 + rnd() * 18), 11 + rnd() * 11, rnd() < 0.5 ? 'pine' : 'oak']);
+    for (let o = -60; o <= 60; o += 7) trees.push([h.len + 20 + rnd() * 18, o, 12 + rnd() * 10, rnd() < 0.5 ? 'pine' : 'oak']);
+    return { name: 'Driving range', guide: '', time: 'morning', elevation: () => 0, trees, rocks: [], path: [] };
+  }
+
   function setMood(m, center, extent) {
     const THREE = T();
     const u = sky.material.uniforms;
@@ -685,7 +696,7 @@ const View3D = (() => {
         c.offsetHSL(0, 0, n * 0.015 + patch * 0.01);
       } else if (lie === 'green') {
         const radius=Math.hypot(x-h.pin[0],y-h.pin[1]);
-        c.multiplyScalar(radius>Courses.GREEN_R-1.7 ? .83 : 1.05+.045*Math.sin((x+y)*.9));
+        c.multiplyScalar(!h.targets && radius>Courses.GREEN_R-1.7 ? .83 : 1.05+.045*Math.sin((x+y)*.9));
         c.offsetHSL(0, 0, n * 0.008);
       } else if (lie === 'rough' || lie === 'cut') c.offsetHSL(patch * 0.012, 0.04 * patch, n * 0.04 + patch * 0.025);
       else if (lie === 'trees' || lie === 'ob') c.offsetHSL(patch * 0.015, 0.05 * patch, n * 0.05 + patch * 0.035);
@@ -713,26 +724,30 @@ const View3D = (() => {
 
     // The countryside: one big terrain that meets the course's edge exactly and rolls up into hills, so there's no seam or cliff.
     {
-      const links = h.style === 'links', R = 1500, stp = 16, n = Math.ceil(2 * R / stp) + 1;
+      const links = h.style === 'links' || h.style === 'desert', desert = h.style === 'desert', alpine = h.style === 'alpine', R = 1500, stp = 16, n = Math.ceil(2 * R / stp) + 1;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const outside = (x, y) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
       const outerH = (x, y) => {
         const dd = outside(x, y), edge = groundAt(Math.min(Math.max(x, x0 + 1), x1 - 1), Math.min(Math.max(y, y0 + 1), y1 - 1));
         const t = Math.min(1, dd / 240), ramp = t * t * (3 - 2 * t);
         const roll = 12 * Math.sin(x / 170 + 0.7) * Math.sin(y / 210 - 1.1) + 6 * Math.sin(x / 63 + y / 91) + 3 * Math.sin(x / 29 - y / 37);
-        const ang = Math.atan2(y - cy, x - cx), far = Math.max(0, dd - 260) / 900 * (links ? 14 : 70) * (0.55 + 0.45 * Math.sin(ang * 3 + 1) * Math.sin(ang * 5 - 2));
+        const ang = Math.atan2(y - cy, x - cx), ridge = 0.55 + 0.45 * Math.sin(ang * 3 + 1) * Math.sin(ang * 5 - 2);
+        const t2 = Math.min(1, Math.max(0, (dd - 420 - 130 * Math.sin(ang * 7)) / 60)), mesa = Math.sin(ang * 6 + 0.8) > 0.1 ? 1 : 0.25;
+        const far = desert ? t2 * t2 * (3 - 2 * t2) * 95 * mesa                         // flat-topped mesas
+          : Math.max(0, dd - 260) / 900 * (links ? 14 : alpine ? 260 + 90 * Math.sin(x / 57 + y / 83) : 70) * ridge;
         const inset = Math.min(x - x0, x1 - x, y - y0, y1 - y);                          // >0 inside the course area
         const sink = inset > 0 ? 6 * Math.min(1, inset / 20) : 0;                          // stay well under bunkers and dips
         return edge - 0.4 - sink + ramp * (roll * (links ? 0.5 : 1) + (links ? 3 : 8)) + far;
       };
       const op = new Float32Array(n * n * 3), oc = new Float32Array(n * n * 3), oi = [], cc = new THREE.Color();
-      const near = new THREE.Color(LIE_COLOR.trees), farC = new THREE.Color(links ? 0x9c9a68 : 0x2b4a2e);
+      const near = new THREE.Color(LIE_COLOR.trees), farC = new THREE.Color(desert ? 0x9c5637 : links ? 0x9c9a68 : 0x2b4a2e), stone = new THREE.Color(0x868b90), snow = new THREE.Color(0xf1f5f8);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = cx - R + i * stp, y = cy - R + j * stp, k = (j * n + i) * 3, dd = outside(x, y);
         op[k] = x; op[k + 1] = outerH(x, y); op[k + 2] = -y;
         const pat = Math.sin(x / 47 + Math.sin(y / 61)) * Math.sin(y / 53 - x / 79);
         cc.copy(near).lerp(farC, Math.min(1, dd / 500)).offsetHSL(pat * 0.02, pat * 0.06, pat * 0.04 + (hash(i, j) - 0.5) * 0.04);
-        if (links && pat > 0.45) cc.lerp(new THREE.Color(0x6f8f4a), 0.5);           // green swales between the dunes
+        if (alpine && dd > 330) cc.lerp(op[k + 1] > 150 + pat * 25 ? snow : stone, Math.min(1, (dd - 330) / 160));
+        if (links && !desert && pat > 0.45) cc.lerp(new THREE.Color(0x6f8f4a), 0.5);           // green swales between the dunes
         oc[k] = cc.r; oc[k + 1] = cc.g; oc[k + 2] = cc.b;
         if (i < n - 1 && j < n - 1) { const a = j * n + i; oi.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
       }
@@ -742,7 +757,7 @@ const View3D = (() => {
       const outer = new THREE.Mesh(og, new THREE.MeshLambertMaterial({ vertexColors: true })); outer.receiveShadow = true; group.add(outer);
 
       // forest (or dune scrub) carrying on past the course boundary, simple shapes since it's all far away
-      const N = links ? 500 : 2600, fd = new THREE.Object3D(), fc = new THREE.Color();
+      const N = desert ? 0 : links ? 500 : 2600, fd = new THREE.Object3D(), fc = new THREE.Color();
       if (ezTemplates) {                       // camera-facing pictures of the real trees
         const pool = links ? ezTemplates.pine : [...ezTemplates.pine, ...ezTemplates.oak, ...ezTemplates.birch];
         const lists = new Map(pool.map(t => [t, []]));
@@ -787,8 +802,20 @@ const View3D = (() => {
     }
 
     // trees (instanced, with per-tree color, size and rotation variation)
-    const trees = d.trees || [], dummy = new THREE.Object3D(), tc = new THREE.Color();
+    const trees = (d.trees || []).filter(t => t[3] !== 'cactus'), cacti = (d.trees || []).filter(t => t[3] === 'cactus'), dummy = new THREE.Object3D(), tc = new THREE.Color();
     let seed = h.seed || 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    if (cacti.length) {                          // saguaros: a ribbed column with two arms, one unit tall
+      const tube = (r, len, x, y, tilt = 0) => new THREE.CapsuleGeometry(r, len, 4, 9).rotateZ(tilt).translate(x, y, 0);
+      const parts = [tube(0.055, 0.86, 0, 0.45), tube(0.036, 0.13, 0.11, 0.4, Math.PI / 2), tube(0.036, 0.26, 0.19, 0.54), tube(0.032, 0.1, -0.1, 0.52, Math.PI / 2), tube(0.032, 0.17, -0.165, 0.62)];
+      const geo = merge(parts); geo.deleteAttribute('color'); parts.forEach(p => p.dispose());
+      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), cacti.length);
+      cacti.forEach(([a, o, ht], n) => {
+        const [x, y] = Courses.fromLocal(h, a, o);
+        dummy.position.copy(V(x, y, groundAt(x, y) - 0.1)); dummy.rotation.set(0, rnd() * 6.3, 0); dummy.scale.setScalar(ht * 0.62); dummy.updateMatrix();
+        mesh.setMatrixAt(n, dummy.matrix); mesh.setColorAt(n, tc.set(0x5d7f4b).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08));
+      });
+      mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    }
     if (ezTemplates) {
       // Every tree has a full 3D version and a billboard picture; updateTreeLOD() shows whichever suits its distance.
       treeLOD = { items: [], meshes: new Map(), at: null };
@@ -862,7 +889,7 @@ const View3D = (() => {
       const [x, y] = Courses.fromLocal(h, a, o);
       dummy.position.copy(V(x, y, groundAt(x, y) + s * 0.15)); dummy.scale.set(s, s * (0.5 + rnd() * 0.3), s * (0.9 + rnd() * 0.4));
       dummy.rotation.set(rnd() * 0.4, rnd() * 6.3, rnd() * 0.4); dummy.updateMatrix();
-      rockMesh.setMatrixAt(n, dummy.matrix); rockMesh.setColorAt(n, tc.set(0x8a8a82).offsetHSL(0, 0, (rnd() - 0.5) * 0.12));
+      rockMesh.setMatrixAt(n, dummy.matrix); rockMesh.setColorAt(n, tc.set(h.style === 'desert' ? 0xa8623f : 0x8a8a82).offsetHSL(0, 0, (rnd() - 0.5) * 0.12));
     });
     dummy.rotation.set(0, 0, 0);
 
@@ -886,6 +913,26 @@ const View3D = (() => {
       }
       const pg = new THREE.BufferGeometry().setFromPoints(verts); pg.computeVertexNormals();
       const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ color: 0xa89f88, side: THREE.DoubleSide })); pm.receiveShadow = true; group.add(pm);
+    }
+
+    // range: a flag and a yardage board at every target green
+    if (h.targets) {
+      flag = null;
+      for (const t of h.targets) {
+        const [x, y] = Courses.targetSpot(t), z = groundAt(x, y), big = 0.7 + t[0] / 130;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * big, 0.05 * big, 3.4 * big, 6), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
+        pole.position.copy(V(x, y, z + 1.7 * big)); pole.castShadow = true;
+        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.7 * big, 1 * big), new THREE.MeshLambertMaterial({ color: 0xff4b3a, side: THREE.DoubleSide }));
+        cloth.position.copy(V(x + 0.85 * big, y, z + 2.9 * big));
+        const tex = canvasTex(256, 128, (ctx, w, hgt) => {
+          ctx.fillStyle = '#0d1a14'; ctx.fillRect(0, 0, w, hgt); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, hgt - 8);
+          ctx.fillStyle = '#ffd84a'; ctx.font = 'bold 96px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(t[0]), w / 2, hgt * 0.54);
+        });
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(4.4 * big, 2.2 * big), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+        board.position.copy(V(x - (t[2] + 2.4 * big), y, z + 1.5 * big));
+        group.add(pole, cloth, board);
+      }
+      return;
     }
 
     // flag + tee markers
@@ -936,7 +983,7 @@ const View3D = (() => {
       previousRound=round;camFrom=camCur=settle=hitCam=shotCam=null;wasAnimating=false;aimKey=null;
     }
     const h = round.h, key = round.course + '#' + h.num;
-    if (key !== builtKey) { build(Courses, h, Hole3D.get(round.course, h.num) || defaultData(h)); builtKey = key; camFrom = null; }
+    if (key !== builtKey) { build(Courses, h, Hole3D.get(round.course, h.num) || (h.targets ? rangeData(h) : defaultData(h))); builtKey = key; camFrom = null; }
     const cv = renderer.domElement, w = cv.clientWidth, ht = cv.clientHeight;
     if (!w || !ht) return false;
     const ratio = renderer.getPixelRatio();

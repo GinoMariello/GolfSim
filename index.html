@@ -159,6 +159,39 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 .bag p:empty {display:none}
 .clubBox {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px dashed var(--flag);box-shadow:0 0 0 100vmax #00170b55;pointer-events:none}
 #clubSuggest {overflow-wrap:anywhere}
+/* players, saves, tutorial */
+#who {display:grid;gap:10px}
+#who h2,.sheet h3 {color:var(--chalk)}
+#who form {display:flex;gap:8px}
+#who form input {flex:1;min-width:0}
+.sheet {background:var(--turf);color:var(--chalk);width:min(600px,94vw);max-height:92dvh;padding:18px;border:1px solid var(--line);border-radius:16px;overflow:auto}
+.sheet::backdrop {background:#020b08d9}
+.sheet h2 {font-size:28px;color:var(--chalk);text-transform:none;letter-spacing:.02em}
+.sheet h3 {font:700 20px var(--display);letter-spacing:.02em;margin:20px 0 6px}
+.sheet p {margin:6px 0;max-width:62ch}
+.sheet .head {display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tutorial svg {display:block;width:100%;height:auto;background:var(--bay);border-radius:10px;margin-bottom:14px;font:600 14px var(--body)}
+.tutorial h2:focus {outline:none}
+.tutorial [data-x=text] {min-height:6em;font-size:16px}
+.tutorial .row {justify-content:space-between;flex-wrap:nowrap}
+.tutorial .row button {min-width:96px}
+.tutorial [data-dot] {cursor:pointer}
+.tutorial [data-dot]:focus-visible {outline:2px solid var(--chalk)}
+.plain {background:none;border:0;color:var(--muted);padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+button:disabled {opacity:.45;cursor:default}
+.data {border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.data th,.data td {text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:400}
+.data th {color:var(--muted);font-size:13px}
+.data tr>:first-child {text-align:left}
+#topRow {justify-content:space-between;flex-wrap:nowrap}
+#playerBtn {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rangePanel {display:grid;gap:8px}
+#practiceMode {width:100%}
+#targetRow {display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#targetRow button {padding:9px 0;font:700 18px var(--display)}
+#targetRow button[aria-pressed=true] {background:var(--flag);border-color:var(--flag);color:#13231a}
+#practiceMsg {margin:0;font-size:14px;line-height:1.4;min-height:1.4em}
+body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar #practiceMsg {display:none}
 </style>
 </head>
 <body>
@@ -169,6 +202,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
     <h1>GolfSim</h1>
     <p class="muted">Real swings, simulated golf. Point your phone's camera at the hitting mat and play.</p>
   </div>
+  <div class="card" id="who"></div>
   <button class="primary start" id="startSolo"><b>Play on this phone</b><span>One device does everything</span></button>
   <button class="start" id="startScreen"><b>Use a computer screen</b><span>The phone watches the mat, the computer shows the course</span></button>
   <div class="role" id="joinCard" hidden>
@@ -182,6 +216,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
       <label class="row"><input type="checkbox" id="shareSwing"> Share full camera swing replays with the range</label>
     </details>
   </div>
+  <button id="helpSetup">How to play</button>
   <details class="card" id="moreOptions">
     <summary>More options</summary>
     <div class="roles">
@@ -223,9 +258,17 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
   </div>
   <div class="side">
     <div class="card">
+      <div class="row" id="topRow"><button id="playerBtn"></button><button id="helpBtn">How to play</button></div>
       <div class="tabs" role="tablist">
         <button role="tab" id="tabRange" aria-selected="true">Range</button>
         <button role="tab" id="tabCourse" aria-selected="false">Course</button>
+      </div>
+      <div id="rangePanel">
+        <select id="practiceMode" aria-label="Range activity"><option value="free">Free practice</option><option value="target">Aim at a target</option><option value="challenge">10-shot challenge</option></select>
+        <div id="targetRow" role="group" aria-label="Target distance in yards" hidden></div>
+        <p id="practiceMsg" aria-live="polite"></p>
+        <table class="data" id="session" hidden></table>
+        <button id="clearSession" hidden>Clear these shots</button>
       </div>
       <div id="coursePanel" hidden>
         <select id="courseSel" aria-label="Course"></select>
@@ -327,6 +370,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js?v=bag1"></script>
+<script src="saves.js?v=1"></script>
+<script src="tutorial.js?v=1"></script>
 <script src="strikedet.js?v=green5"></script>
 <script src="overhead.js?v=move5"></script>
 <script src="swing-review.js?v=1"></script>
@@ -334,7 +379,7 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 <script src="live-camera.js"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
-<script src="courses.js?v=score2"></script>
+<script src="courses.js?v=seven1"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script type="module">
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
@@ -344,18 +389,20 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
   // ez-tree (MIT): realistic procedural trees with photo bark/leaf textures and wind
   import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
-<script src="hole3d.js"></script>
-<script src="view3d.js?v=links2"></script>
+<script src="hole3d.js?v=seven1"></script>
+<script src="view3d.js?v=seven1"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
-for (const c of Object.keys(Courses.COURSES)) Courses.COURSES[c].holes.forEach((_, i) => {
-  const s = document.createElement('script'); s.src = `holes3d/${Hole3D.slug(c)}-${i + 1}.js`; s.onerror = () => s.remove(); document.head.append(s);
-});
+for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : c.holes.map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)))) {
+  const s = document.createElement('script'); s.src = `holes3d/${file}.js`; s.onerror = () => s.remove(); document.head.append(s);
+}
 </script>
 <script>
 const $ = id => document.getElementById(id);
 const PREFIX = 'matrange-v1-';
 const knob = id => +$(id).value;
+const saves = Saves.open({ getItem: k => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) });
+const me = () => saves.signedIn ? saves.player.name : 'You';
 // Range: wind is relative to the shot line. Course: it's fixed to the hole (0 = toward the green), so it's turned into the shot frame by the aim.
 const env = () => ({ windMph: knob('kWindMph'), windDir: knob('kWindDir') - (mode === 'course' && round ? aim : 0),
   rho: 1.225 * Math.exp(-knob('kAltFt') * 0.3048 / 8434) * 288.15 / ((knob('kTempF') - 32) * 5 / 9 + 273.15) });   // standard atmosphere, 15°C at sea level = 1.225   // wind relative to the shot line: 0 = tailwind, 90 = to the right
@@ -794,14 +841,16 @@ function startHost() {
   };
   $('demo').onclick = () => {
     const path = (Math.random() - 0.5) * 8;
-    onReading({ type: 'cam', t: Date.now(), mark: { path, along: Math.random() * 0.3 - 0.1, lat: (Math.random() - 0.5) * 0.6 } });
+    onReading({ type: 'cam', demo: true, t: Date.now(), mark: { path, along: Math.random() * 0.3 - 0.1, lat: (Math.random() - 0.5) * 0.6 } });
     const clubSpeed = Sim.CLUBS[$('club').value].speed * knob('kSpeedPct') / 100 * (0.94 + Math.random() * 0.12);
-    onReading({ type: 'swing', t: Date.now(), peak: clubSpeed * 100 / knob('kSensorK') });
+    onReading({ type: 'swing', demo: true, t: Date.now(), peak: clubSpeed * 100 / knob('kSensorK') });
   };
   bindCourse();
   addEventListener('resize', () => drawRange());
+  bindRange();
   listDevices();
   openRoom(makeCode());
+  setMode('range');
   demoShot();
 }
 
@@ -962,10 +1011,12 @@ function finishShot() {
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',
   ].join(' · ');
   showNumbers();
+  const demo = [...p.cams, ...p.swings].some(r => r.demo);
   if (onCourse) {
+    if (demo) golfers[activePlayer].demo = true;
     const msg = Courses.applyShot(round, shot, aim);
     afterStroke(msg);
-  }
+  } else practiceShot({ demo, measured: !!(optical || peak) });
   animate();
 }
 
@@ -974,7 +1025,7 @@ let mode = 'range', round = null, aim = 0, scores = [], view = null;
 const CLUB_ORDER = Object.keys(Sim.CLUBS);
 const carryOf = club => Sim.fly(Sim.launch({ club, speedMph: Sim.CLUBS[club].speed * knob('kSpeedPct') / 100 }), undefined, env()).carry;
 
-let golfers=[{name:'You',scores:[]}],activePlayer=0,handoff=null;
+let golfers=[{name:me(),scores:[]}],activePlayer=0,handoff=null;
 function discardPending(){
   clearTimeout(pending?.timer);pending=null;cancelAnimationFrame(anim);
 }
@@ -987,22 +1038,60 @@ function setMode(m) {
   $('turnBanner').hidden=m!=='course'||golfers.length===1;
   $('tabRange').setAttribute('aria-selected', m === 'range');
   $('tabCourse').setAttribute('aria-selected', m === 'course');
-  $('coursePanel').hidden = m !== 'course';
-  if (m === 'course' && !round) newRound();
+  $('coursePanel').hidden = m !== 'course'; $('rangePanel').hidden = m !== 'range';
+  document.body.classList.toggle('onRange', m === 'range');
+  if (m === 'course' && !round) openCourse($('courseSel').value);
   drawRange();
 }
 function newRound(){
-  golfers.forEach(g=>g.scores=[]);
+  golfers.forEach(g=>{g.scores=[];g.demo=false;});
+  saves.clearProgress($('courseSel').value);
   startHole(0);
+}
+const groundOf=(name,h)=>Hole3D.ground(Courses,h,Hole3D.get(name,h.num));
+const showGroup=()=>{$('playerSummary').textContent='Players · '+(golfers.length===1?'Solo':golfers.length+' golfers');};
+// Pick a course: carry on with the round in progress there, or tee off.
+function openCourse(name){
+  discardPending();handoff=null;
+  $('courseSel').value=name;
+  if(resumeRound(name,saves.player.progress[name]))return;
+  if(golfers.length===1)golfers=[{name:me(),scores:[]}];
+  showGroup();newRound();
+}
+function saveRound(){
+  const near=v=>Math.round(v*100)/100;
+  saves.saveProgress(round.course,{i:round.i,active:handoff??activePlayer,golfers:golfers.map(g=>({name:g.name,scores:g.scores,demo:!!g.demo,
+    state:{ball:g.state.ball,lie:g.state.lie,strokes:g.state.strokes,done:g.state.done,
+      shots:g.state.shots.map(s=>({from:s.from,rest:s.rest,penalty:s.penalty,holed:!!s.holed,pts:s.pts.map(p=>p.map(near))}))}}))});
+}
+function resumeRound(name,snap){
+  const holes=Courses.COURSES[name].holes,point=(p,n=2)=>Array.isArray(p)&&p.length>=n&&p.every(Number.isFinite);
+  const good=snap&&Number.isInteger(snap.i)&&holes[snap.i]&&Array.isArray(snap.golfers)&&snap.golfers.length>=1&&snap.golfers.length<=4&&snap.golfers.every(g=>{
+    const s=g?.state;
+    return typeof g?.name==='string'&&Array.isArray(g.scores)&&g.scores.length===snap.i+(s?.done?1:0)&&g.scores.every(n=>Number.isInteger(n)&&n>0)
+      &&s&&point(s.ball)&&Object.hasOwn(Courses.LIE_SPEED,s.lie)&&Number.isInteger(s.strokes)&&s.strokes>=0&&Array.isArray(s.shots)
+      &&s.shots.every(x=>x&&point(x.from)&&point(x.rest)&&Array.isArray(x.pts)&&x.pts.length>1&&x.pts.every(p=>point(p,3))&&Number.isInteger(x.penalty));
+  });
+  if(!good)return false;
+  golfers=snap.golfers.map(g=>{
+    const state=Courses.start(name,snap.i);state.ground=groundOf(name,state.h);state.i=snap.i;
+    const {ball,lie,strokes,done,shots}=g.state;Object.assign(state,{ball,lie,strokes,done:!!done,shots});
+    return {name:g.name.slice(0,16),scores:g.scores,demo:!!g.demo,state};
+  });
+  showGroup();
+  activate(golfers[snap.active]?snap.active:0);
+  if(!round.done)updateHole('Round resumed');
+  return true;
 }
 function startHole(i){
   discardPending();handoff=null;
   const name=$('courseSel').value,h=Courses.hole(name,i);
-  const ground=Hole3D.ground(Courses,h,Hole3D.get(name,i+1));
+  const ground=groundOf(name,h);
   for(const g of golfers){
     g.state=Courses.start(name,i,ground);g.state.i=i;
   }
   activate(0);
+  if(i)saveRound();
 }
 function activate(index){
   activePlayer=index;
@@ -1024,6 +1113,11 @@ function afterStroke(msg){
   }
   if(handoff===null&&!round.done)autoClub();
   updateHole(msg);
+  const holes=Courses.COURSES[round.course].holes;
+  if(round.i<holes.length-1||!golfers.every(g=>g.state.done))return saveRound();
+  saves.clearProgress(round.course);
+  const counted=golfers.filter(g=>!g.demo),n=counted.length?saves.addRound(round.course,Courses.par(round.course),counted):0;
+  $('holeMsg').append(n?' Round saved.':counted.length?'':' Rounds with demo swings aren’t saved to your record.');
 }
 function bindPlayers(){
   const inputs=Array.from({length:4},(_,i)=>{
@@ -1032,6 +1126,7 @@ function bindPlayers(){
     input.setAttribute('aria-label',input.placeholder);
     $('roster').append(input);return input;
   });
+  if(saves.signedIn)inputs[0].value=me();
   const count=$('playerCount');
   count.onchange=()=>inputs.forEach((el,i)=>el.hidden=i>=Number(count.value));
   count.onchange();
@@ -1044,8 +1139,7 @@ function bindPlayers(){
       used.add(name.toLowerCase());return {name,scores:[]};
     });
     $('players').open=false;
-    $('playerSummary').textContent='Players · '+(golfers.length===1?'Solo':golfers.length+' golfers');
-    newRound();
+    showGroup();newRound();
   };
 }
 const puttable = () => round.lie === 'green' || (round.lie === 'cut' && Courses.dist(round.ball, round.h.pin) < Courses.GREEN_R + 4);
@@ -1160,9 +1254,10 @@ function drawHole(prog) {
   const circle = (p, r, fill) => { const [a, b] = P(p); ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(a, b, r * s, 0, 7); ctx.fill(); };
   const sample = (a0, a1) => { const out = []; for (let a = a0; a < a1; a += 8) out.push(Courses.fromLocal(h, a, 0)); out.push(Courses.fromLocal(h, a1, 0)); return out; };
 
-  ctx.fillStyle = '#0c1f13'; ctx.fillRect(0, 0, W, H);                          // trees
+  const dry = h.style === 'desert';
+  ctx.fillStyle = dry ? '#5b3524' : '#0c1f13'; ctx.fillRect(0, 0, W, H);        // trees or open desert
   ctx.lineJoin = ctx.lineCap = 'round';
-  poly(sample(0, h.len)); ctx.strokeStyle = '#1f4029'; ctx.lineWidth = 2 * R * s; ctx.stroke();   // rough
+  poly(sample(0, h.len)); ctx.strokeStyle = dry ? '#8a5a3c' : '#1f4029'; ctx.lineWidth = 2 * R * s; ctx.stroke();   // rough
   const shape = Courses.outlines(h);
   if (shape.fairway.length) { poly(shape.fairway, true); ctx.strokeStyle = '#276035'; ctx.lineWidth = 5 * s; ctx.stroke(); ctx.fillStyle = '#2f6b3d'; ctx.fill(); }  // fairway + first cut
   for (const [a, o, hl, hw] of h.water) {
@@ -1196,7 +1291,7 @@ function drawHole(prog) {
 
 function bindFullscreen(){
   const view=$('courseView'), toggle=$('fullView'), bar=$('playBar');
-  const controls=['club','aimL','aimR','puttBtn','nextHole','holeMsg'].map(id=>{
+  const controls=['club','aimL','aimR','puttBtn','nextHole','holeMsg','practiceMsg'].map(id=>{
     const el=$(id), slot=document.createComment(id);
     el.before(slot);
     return {el,slot};
@@ -1243,7 +1338,8 @@ function bindCourse() {
   for (const name of Object.keys(Courses.COURSES)) $('courseSel').add(new Option(`${name} · par ${Courses.par(name)} · ${Courses.yards(name)} yd`, name));
   $('tabRange').onclick = () => setMode('range');
   $('tabCourse').onclick = () => setMode('course');
-  $('courseSel').onchange = newRound;
+  if (Object.hasOwn(Courses.COURSES, saves.player.last)) $('courseSel').value = saves.player.last;
+  $('courseSel').onchange = () => openCourse($('courseSel').value);
   $('aimL').onclick = () => { aim -= 2; drawRange(); };
   $('aimR').onclick = () => { aim += 2; drawRange(); };
   // ponytail: the putt reads the green itself and adds amateur error; feed it sensor stroke speed once putting swings are calibrated
@@ -1265,12 +1361,18 @@ function bindCourse() {
     if (mode === 'course' && round && !round.done) { aim = Courses.defaultAim(round, carryOf($('club').value));recommendClub();drawRange(); }
   });
   $('range').addEventListener('click', e => {                     // tap the map to aim there
+    if (mode === 'range') {
+      const r = $('range').getBoundingClientRect(), v = rangeView;
+      if (v) tapTarget([((e.clientX - r.left) * v.dpr - v.cx) / v.ys, (v.by - (e.clientY - r.top) * v.dpr) / v.ys]);
+      return;
+    }
     if (mode !== 'course' || !round || round.done || !view) return;
     const r = $('range').getBoundingClientRect();
     const x = ((e.clientX - r.left) * view.dpr - view.ox) / view.s, y = (view.oy - (e.clientY - r.top) * view.dpr) / view.s;
     aim = Math.atan2(x - round.ball[0], y - round.ball[1]) * 180 / Math.PI; drawRange();
   });
   $('range3d').addEventListener('click', e => {
+    if (mode === 'range') { const p = View3D.pick(e.clientX, e.clientY); if (p) tapTarget(p); return; }
     if (mode !== 'course' || !round || round.done) return;
     const p = View3D.pick(e.clientX, e.clientY);
     if (p) { aim = Math.atan2(p[0] - round.ball[0], p[1] - round.ball[1]) * 180 / Math.PI; drawRange(); }
@@ -1285,7 +1387,7 @@ function bindCourse() {
     View3D.setCamMode(camMode);
   };
   $('viewToggle').onclick = () => {
-    if (!use3d && !window.THREE) { $('holeMsg').textContent = '3D needs an internet connection to load.'; return; }
+    if (!use3d && !window.THREE) { $(mode === 'range' ? 'practiceMsg' : 'holeMsg').textContent = '3D is still loading or needs an internet connection. Try again in a moment.'; return; }
     if (!use3d && !view3dReady) { View3D.init($('range3d')); View3D.setCamMode(camMode); view3dReady = true; }
     use3d = !use3d; drawRange();
   };
@@ -1296,6 +1398,7 @@ function demoShot() {
   const L = Sim.launch({ club: '7 Iron', speedMph: 76, path: 2, face: 1 });
   shot = { ...L, ...Sim.fly(L), path: 2, face: 1, along: 0, lat: 0, marked: 1 };
   $('shotSource').textContent = 'Example shot. Swing, or press Demo swing.';
+  practiceShot({ demo: true, example: true });
   showNumbers(); animate();
 }
 
@@ -1313,7 +1416,7 @@ function showNumbers() {
 function animate(ms) {
   cancelAnimationFrame(anim);
   // play at 1.4× real time: every shot point is 0.05 s of flight, bounce or roll
-  const sh = mode === 'course' && round?.shots.length ? round.shots[round.shots.length - 1] : null;
+  const sh = mode === 'course' ? round?.shots.at(-1) : practice.st.shots[0];
   const secs = sh ? sh.pts.length * 0.05 : shot.time;
   const start = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms || Math.min(9000, secs / 1.4 * 1000);
   const tick = now => { drawRange(dur ? Math.min(1, (now - start) / dur) : 1); if (now - start < dur) anim = requestAnimationFrame(tick); else if(handoff!==null)advanceTurn(); };
@@ -1321,21 +1424,22 @@ function animate(ms) {
 }
 
 function drawRange(prog = 1) {
-  const cv = $('range'), dpr = devicePixelRatio || 1, in3d = mode === 'course' && round && use3d;
-  $('viewToggle').hidden = mode !== 'course';
+  const cv = $('range'), dpr = devicePixelRatio || 1, in3d = use3d && (mode === 'range' || !!round);
+  $('viewToggle').hidden = false;
   $('viewToggle').textContent = use3d ? '2D' : '3D';
   $('camToggle').hidden = $('fullView').hidden = !in3d;
-  { const e = knob('kWindMph'), on = mode === 'course' && round && e > 0;   // course wind HUD: arrow turned into the screen frame (3D looks along the aim; the map has the hole direction up)
+  { const e = knob('kWindMph'), on = e > 0 && (mode === 'course' ? !!round : in3d);   // course wind HUD: arrow turned into the screen frame (3D looks along the aim; the map has the hole direction up)
     $('windHud').hidden = !on;
-    if (on) { $('windArrow').style.transform = `rotate(${knob('kWindDir') - (in3d ? aim : 0)}deg)`; $('windTxt').textContent = e + ' mph'; } }
+    if (on) { $('windArrow').style.transform = `rotate(${knob('kWindDir') - (in3d && mode === 'course' ? aim : 0)}deg)`; $('windTxt').textContent = e + ' mph'; } }
   cv.hidden = in3d; $('range3d').hidden = !in3d;
-  if (in3d) return View3D.render(Courses, round, aim, carryOf($('club').value), prog);
+  if (in3d) return mode === 'range' ? View3D.render(Courses, practice.st, rangeAim(), carryOf($('club').value), prog) : View3D.render(Courses, round, aim, carryOf($('club').value), prog);
   cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
   if (mode === 'course' && round) return drawHole(prog);
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
   const side = H * 0.22, top = H - side; // top-down view above, side profile strip below
-  const maxY = 300, ys = (top - 30 * dpr) / maxY, cx = W / 2, by = top - 16 * dpr;
+  const maxY = 310, ys = (top - 30 * dpr) / maxY, cx = W / 2, by = top - 16 * dpr;
   const P = (x, y) => [cx + x * ys, by - y * ys];
+  rangeView = { ys, cx, by, dpr };
   ctx.fillStyle = '#16301f'; ctx.fillRect(0, 0, W, H);
   for (let y = 0; y < maxY; y += 25) { if ((y / 25) % 2) { ctx.fillStyle = '#1a3724'; ctx.fillRect(0, by - (y + 25) * ys, W, 25 * ys); } }
   ctx.font = `${12 * dpr}px "IBM Plex Mono", monospace`; ctx.textAlign = 'left';
@@ -1348,14 +1452,22 @@ function drawRange(prog = 1) {
     const [, py] = P(0, y);
     ctx.strokeStyle = '#2d5238'; ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
     ctx.fillStyle = '#9db3a3'; ctx.fillText(y + ' yd', 8 * dpr, py - 4 * dpr);
-    ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(cx, py, 3 * dpr, 0, 7); ctx.fill();
   }
   ctx.setLineDash([4 * dpr, 6 * dpr]); ctx.strokeStyle = '#eef3ea55'; ctx.beginPath(); ctx.moveTo(cx, by); ctx.lineTo(cx, 0); ctx.stroke(); ctx.setLineDash([]);
+  for (const t of practice.st.h.targets) {                          // target greens, then every ball from this session
+    const [tx, ty] = P(...Courses.targetSpot(t)), on = practice.target === t[0];
+    ctx.fillStyle = '#3f8f52'; ctx.beginPath(); ctx.arc(tx, ty, t[2] * ys, 0, 7); ctx.fill();
+    if (on) { ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2.5 * dpr; ctx.stroke(); }
+    ctx.strokeStyle = '#eef3ea'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty - 18 * dpr); ctx.stroke();
+    ctx.fillStyle = on ? '#ffd84a' : '#ff4b3a'; ctx.beginPath(); ctx.moveTo(tx, ty - 18 * dpr); ctx.lineTo(tx + 10 * dpr, ty - 14 * dpr); ctx.lineTo(tx, ty - 10 * dpr); ctx.fill();
+  }
+  ctx.fillStyle = '#eef3ea8c';
+  for (const s of practice.shots.slice(0, prog < 1 ? -1 : undefined)) { const [bx, by2] = P(...s.rest); ctx.beginPath(); ctx.arc(bx, by2, 3 * dpr, 0, 7); ctx.fill(); }
   // side strip
   ctx.fillStyle = '#0d1a14'; ctx.fillRect(0, top, W, side);
   ctx.fillStyle = '#9db3a3'; ctx.fillText('side view', 8 * dpr, top + 16 * dpr);
   if (!shot) return;
-  const n = Math.max(2, Math.round(shot.pts.length * prog)), pts = shot.pts.slice(0, n);
+  const all = practice.st.shots[0]?.pts || shot.pts, n = Math.max(2, Math.round(all.length * prog)), pts = all.slice(0, n);
   const maxApex = 45, hs = (side - 24 * dpr) / maxApex, sxs = (W - 40 * dpr) / maxY;
   ctx.lineCap = 'round'; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = '#ff4b3a';
   ctx.beginPath(); pts.forEach(([x, y], i) => { const [px, py] = P(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
@@ -1370,7 +1482,8 @@ function bindKnobs() {
   for (const id in fmt) {
     const el = $(id), out = $('o' + id.slice(1));
     try { const s = localStorage.getItem('mr-' + id); if (s !== null) el.value = s; } catch {}
-    const upd = () => { out.textContent = fmt[id](el.value); if (id === 'kThr') broadcast({ type: 'thr', value: knob(id) }); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (/^k(Wind|Temp|Alt|Speed)/.test(id) && mode === 'course' && round) {recommendClub();drawRange();} };
+    if (PERSONAL[id] && (saves.signedIn || saves.player.knobs[id])) setPersonal(id);
+    const upd = () => { out.textContent = fmt[id](el.value); if (id === 'kThr') broadcast({ type: 'thr', value: knob(id) }); try { localStorage.setItem('mr-' + id, el.value); } catch {} if (PERSONAL[id]) saves.setKnob(id, el.value); if (/^k(Wind|Temp|Alt|Speed)/.test(id) && mode === 'course' && round) {recommendClub();drawRange();} };
     el.oninput = upd; upd();
   }
 }
@@ -1428,6 +1541,173 @@ function join(code, role, statusEl, ready) {
   connect();
   return true;
 }
+
+// ---------- driving range ----------
+// One field with target greens. Each ball starts from the tee again; practice.shots is this session.
+const practice = { st: Courses.start(Courses.RANGE, 0), mode: 'free', target: null, shots: [], game: null };
+let rangeView = null;
+const targetOf = yd => practice.st.h.targets.find(t => t[0] === yd);
+const rangeAim = () => targetOf(practice.target)?.[1] ?? 0;
+const POINTS = [[3, 10], [6, 8], [10, 6], [20, 4], [30, 2]];      // yards from the flag → points
+function practiceShot({ demo, measured, example }) {
+  const st = practice.st, fresh = { ball: [0, 0], lie: 'tee', strokes: 0, done: false };
+  Object.assign(st, fresh, { shots: [] });
+  Courses.applyShot(st, shot, rangeAim());
+  const rest = st.shots[0].rest;
+  Object.assign(st, fresh);
+  shot.total = Math.hypot(...rest); $('vTotal').textContent = shot.total.toFixed(0);
+  if (example) return;
+  const r1 = v => Math.round(v * 10) / 10, s = { club: $('club').value, carry: r1(shot.carry), off: r1(shot.offline), rest };
+  if (practice.target) s.away = Math.hypot(rest[0] - Courses.targetSpot(targetOf(practice.target))[0], rest[1] - Courses.targetSpot(targetOf(practice.target))[1]);
+  practice.shots.push(s);
+  if (measured && !demo) saves.addShot({ t: Date.now(), club: s.club, carry: s.carry, total: r1(shot.total), off: s.off, speed: r1(shot.clubSpeed), ball: r1(shot.ballSpeed) });
+  let msg = practice.target ? `${s.away.toFixed(0)} yd from the ${practice.target} flag.` : '';
+  const g = practice.game;
+  if (g) {
+    const got = POINTS.find(([d]) => s.away <= d)?.[1] ?? 0;
+    g.points += got; g.n++; if (demo || !measured) g.demo = true;
+    msg += ` ${got} points.`;
+    if (g.n === 10) {
+      const best = !g.demo && saves.challenge(g.points);
+      msg = `Challenge done: ${g.points} of 100.` + (best ? ' New best!' : g.demo ? ' Demo swings don’t count toward your best.' : ` Your best is ${saves.player.challenge}.`);
+      practice.game = null; practice.target = null; $('practiceMode').value = practice.mode = 'free';
+    } else nextTarget();
+  }
+  showPractice(msg);
+}
+function nextTarget() {
+  const pool = [50, 100, 150, 200].filter(y => y !== practice.target);
+  practice.target = pool[Math.random() * pool.length | 0]; pickClub();
+}
+// The club that normally finishes closest to the flag, roll included.
+function pickClub() {
+  const miss = c => Math.abs(Sim.fly(Sim.launch({ club: c, speedMph: Sim.CLUBS[c].speed * knob('kSpeedPct') / 100 }), undefined, env()).total - practice.target);
+  const club = CLUB_ORDER.reduce((a, b) => miss(a) <= miss(b) ? a : b);
+  setClub(club, 'for ' + practice.target + ' yards');
+}
+function setPractice(m, target) {
+  discardPending();
+  practice.mode = m; $('practiceMode').value = m; practice.game = null; practice.target = null;
+  if (m === 'challenge') { practice.game = { n: 0, points: 0 }; nextTarget(); }
+  if (m === 'target') { practice.target = target || 100; pickClub(); }
+  showPractice(''); drawRange();
+}
+function tapTarget(p) {
+  if (practice.game) return;
+  const t = practice.st.h.targets.find(t => Courses.dist(p, Courses.targetSpot(t)) < t[2] + 9);
+  if (t) setPractice('target', t[0]);
+}
+function row(table, cells, tag = 'td') { const tr = table.insertRow(); cells.forEach((v, i) => { const c = document.createElement(i ? tag : 'th'); c.textContent = v; c.scope = tag === 'th' ? 'col' : i ? '' : 'row'; tr.append(c); }); }
+function showPractice(msg) {
+  const g = practice.game;
+  $('targetRow').hidden = practice.mode !== 'target';
+  for (const b of $('targetRow').children) b.setAttribute('aria-pressed', +b.textContent === practice.target);
+  $('practiceMsg').textContent = [msg, g ? `Shot ${g.n + 1} of 10: aim at ${practice.target} yards. ${g.points} points so far.`
+    : msg ? '' : practice.mode === 'target' ? `Land it close to the ${practice.target} flag. The mat’s target line points at it.`
+    : 'Hit any club. Tap a flag to aim at it.'].filter(Boolean).join(' ');
+  const t = $('session'), list = Saves.distances(practice.shots);
+  t.hidden = $('clearSession').hidden = !list.length; t.textContent = '';
+  if (list.length) { row(t, ['Club', 'Shots', 'Carry', 'Best', 'Offline'], 'th'); for (const c of list) row(t, [c.club, c.n, c.carry.toFixed(0), c.best.toFixed(0), c.miss.toFixed(0)]); }
+}
+function bindRange() {
+  for (const [yd] of practice.st.h.targets) { const b = document.createElement('button'); b.textContent = yd; b.onclick = () => setPractice('target', yd); $('targetRow').append(b); }
+  $('practiceMode').onchange = () => setPractice($('practiceMode').value);
+  $('clearSession').onclick = () => { practice.shots = []; showPractice(''); drawRange(); };
+  showPractice('');
+}
+
+// ---------- players, saves, tutorial ----------
+const PERSONAL = { kHand: 'right', kSpeedPct: '100' };              // settings that belong to a golfer, not the device
+function setPersonal(id) { const el = $(id); el.value = saves.player.knobs[id] ?? PERSONAL[id]; if (!el.value) el.value = PERSONAL[id]; }
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const relPar = n => n ? (n > 0 ? '+' : '') + n : 'even';
+const totalOf = r => r.scores.reduce((a, b) => a + b, 0);
+const teach = () => Tutorial.show(() => saves.taught());
+function signIn(name) {
+  if (!saves.signIn(name)) return false;
+  navigator.storage?.persist?.().catch(() => {});
+  playerChanged();
+  if (!saves.player.taught) teach();
+  return true;
+}
+function signInForm(done) {
+  const input = make('input', { type: 'text', maxLength: 16, placeholder: 'Your name', autocomplete: 'off' }); input.setAttribute('aria-label', 'Your name');
+  const form = make('form', {}, input, make('button', { className: 'primary', textContent: 'Sign in' }));
+  form.onsubmit = e => { e.preventDefault(); if (signIn(input.value)) done?.(); else input.focus(); };
+  return form;
+}
+// Everything that shows or belongs to the current player.
+function playerChanged() {
+  const who = $('who'), p = saves.player;
+  who.textContent = ''; $('playerBtn').textContent = saves.signedIn ? p.name : 'Sign in';
+  if (saves.signedIn) {
+    const going = Object.keys(p.progress).filter(c => Object.hasOwn(Courses.COURSES, c));
+    who.append(make('div', { className: 'row', style: 'justify-content:space-between' }, make('h2', { textContent: 'Hi, ' + p.name, style: 'text-transform:none' }), make('button', { textContent: 'Saves and players', onclick: showSaves })));
+    if (going.length) who.append(make('p', { className: 'muted', style: 'margin:0', textContent: 'Round in progress: ' + (going.includes(p.last) ? p.last : going[0]) + '. Open Course to carry on.' }));
+  } else {
+    who.append(make('h2', { textContent: 'Who’s playing?', style: 'text-transform:none' }));
+    if (saves.names.length) who.append(make('div', { className: 'row' }, ...saves.names.map(n => make('button', { textContent: n, onclick: () => signIn(n) }))));
+    who.append(signInForm(), make('p', { className: 'muted', style: 'margin:0;font-size:13px', textContent: 'Saves your rounds, clubs’ distances and settings on this device. No password.' }));
+  }
+  if (!saves.working) who.append(make('p', { textContent: 'This browser is blocking storage, so nothing will be kept after you close it. Private browsing can cause this.' }));
+  if ($('host').hidden) return;
+  // Mid-session: load this golfer's settings and rounds.
+  for (const id in PERSONAL) { setPersonal(id); $(id).oninput(); }
+  practice.shots = []; setPractice('free');
+  round = null; handoff = null; golfers = [{ name: me(), scores: [] }]; $('roster').firstChild.value = saves.signedIn ? me() : '';
+  if (Object.hasOwn(Courses.COURSES, p.last)) $('courseSel').value = p.last;
+  if (mode === 'course') openCourse($('courseSel').value);
+}
+function showSaves() {
+  const d = make('dialog', { className: 'sheet' }), p = saves.player, close = () => { d.close(); d.remove(); };
+  d.setAttribute('aria-label', 'Saves and players'); d.onclose = () => d.remove();
+  const say = make('p', { role: 'status', className: 'muted' });
+  d.append(make('div', { className: 'head' }, make('h2', { textContent: saves.signedIn ? p.name : 'Sign in' }), make('button', { textContent: 'Close', onclick: close })));
+  if (saves.signedIn) {
+    d.append(make('h3', { textContent: 'Rounds' }));
+    if (p.rounds.length) {
+      const best = new Map(); for (const r of p.rounds) if (r.scores.length === Courses.COURSES[r.course]?.holes.length && !(totalOf(best.get(r.course) || { scores: [999] }) <= totalOf(r))) best.set(r.course, r);
+      const t = make('table', { className: 'data' }); row(t, ['Course', 'Played', 'Best', 'Last'], 'th');
+      for (const c of new Set(p.rounds.map(r => r.course).reverse())) {
+        const all = p.rounds.filter(r => r.course === c), show = r => r ? `${totalOf(r)} (${relPar(totalOf(r) - r.par)})` : '–';
+        row(t, [c, all.length, show(best.get(c)), show(all.at(-1))]);
+      }
+      d.append(t);
+    } else d.append(make('p', { className: 'muted', textContent: 'Finish nine holes and your score shows up here, with your best on each course.' }));
+    d.append(make('h3', { textContent: 'Your distances' }));
+    if (p.shots.length) {
+      const t = make('table', { className: 'data' }); row(t, ['Club', 'Shots', 'Carry', 'Best', 'Offline'], 'th');
+      for (const c of Saves.distances(p.shots)) row(t, [c.club, c.n, c.carry.toFixed(0), c.best.toFixed(0), c.miss.toFixed(0)]);
+      d.append(t, make('p', { className: 'muted', textContent: 'Yards, from swings measured on the range.' + (p.challenge ? ` Best 10-shot challenge: ${p.challenge} of 100.` : '') }));
+    } else d.append(make('p', { className: 'muted', textContent: 'Hit balls on the range to learn how far you carry each club. Demo swings don’t count.' }));
+  }
+  const others = saves.names.filter(n => !saves.signedIn || n !== p.name);
+  d.append(make('h3', { textContent: saves.signedIn ? 'Switch player' : 'Players' }));
+  if (others.length) d.append(make('div', { className: 'row', style: 'margin-bottom:10px' }, ...others.map(n => make('button', { textContent: n, onclick: () => { close(); signIn(n); } }))));
+  const form = signInForm(close); form.className = 'row'; d.append(form);
+  const file = make('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  file.onchange = async () => {
+    const f = file.files[0]; file.value = ''; if (!f) return;
+    const n = f.size < 2e7 ? saves.restore(await f.text()) : 0;
+    if (!n) { say.textContent = 'That isn’t a GolfSim backup. Choose the golfsim-saves.json file you saved.'; return; }
+    close(); playerChanged(); showSaves();
+  };
+  d.append(make('h3', { textContent: 'Backup' }), make('p', { className: 'muted', textContent: 'Saves live only on this device, in this app. Save a backup file to move them to another device or keep them safe.' }),
+    make('div', { className: 'row' }, make('button', { textContent: 'Save backup', onclick: backup }), make('button', { textContent: 'Restore backup', onclick: () => file.click() }), file), say);
+  if (saves.signedIn) d.append(make('button', { className: 'plain', textContent: 'Delete ' + p.name + ' and their saves', onclick: () => {
+    if (!confirm(`Delete ${p.name}’s rounds, distances and settings from this device? This can’t be undone.`)) return;
+    saves.remove(p.name); close(); playerChanged();
+  } }));
+  document.body.append(d); d.showModal();
+}
+async function backup() {
+  const file = new File([saves.backup()], 'golfsim-saves.json', { type: 'application/json' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} return; }
+  const a = make('a', { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}
+$('playerBtn').onclick = showSaves;
+$('helpBtn').onclick = $('helpSetup').onclick = teach;
+playerChanged();
 
 $('clearMovie').onclick=()=>{$('movie').value='';};
 $('movie').onchange=()=>{if($('movie').files.length) $('hostCam').checked=true;};
