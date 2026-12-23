@@ -59,6 +59,6 @@ function HitWatch(W, H, scale) {
     if (here) return false;
     return (clearSince === null ? clearAt === null ? 0 : since - clearAt : last - clearSince < 1500 ? hidden : 0) <= QUICK;
   }
-  return { learn, push, struck, get ball() { return here; }, get knows() { return !!green; } };
+  return { learn, push, struck, get ball() { return here; }, get left() { return armed && !here; }, get knows() { return !!green; } };
 }
 if (typeof module !== 'undefined') module.exports = HitWatch;
