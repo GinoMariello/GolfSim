@@ -406,9 +406,10 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="tutorial.js?v=4"></script>
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
-<script src="hitwatch.js?v=1"></script>
+<script src="hitwatch.js?v=2"></script>
+<script src="clubblur.js?v=1"></script>
 <script src="swing-review.js?v=1"></script>
-<script src="camera-tools.js?v=edges2"></script>
+<script src="camera-tools.js?v=edges3"></script>
 <script src="live-camera.js?v=2"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
@@ -793,7 +794,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       if (ev.type === 'swing') { state = 'swing'; tImpact = Date.now(); statusEl.textContent = 'Swing…'; }
       else if (ev.type === 'practice') { if (!hitAt) optical.take(now); state = 'idle'; statusEl.textContent = 'Practice swing (no mark), ignored'; }
       else if (ev.type === 'strike') { state = 'idle'; tImpact = Date.now(); if (slideAt) ev.since = Math.min(ev.since, slideAt); slideAt = 0;
-        if (watch && !hitAt && !watch.struck(ev.since)) { ballSet(px, 'touched'); return; }       // a hand or foot brushed the mat
+        if (watch && !hitAt && (ev.slow && watch.knows || !watch.struck(ev.since))) { ballSet(px, 'touched'); return; }       // a hand or foot brushed the mat
         ev.ball = !!hitAt; hitAt = 0; read(px, ev, now); return; }
     }
     if (hitAt && now - hitAt > 500) { const since = hitAt; hitAt = 0; slideAt = 0; read(px, { since, ball: true }, now); }   // a clean strike leaves no mark
@@ -829,24 +830,26 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     const disagreement=track && Math.abs(track.pathDeg-m.path);
     const smudge = m.faceRel === null;                                         // nearly round: it shows where the club brushed, not which way
     const conflict = track && disagreement > (smudge ? 25 : 10);
-    const confidence=!track||conflict?'Low':track.sparse||uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
-    const measured = conflict ? null : track;
+    // Too blurred to see the club as a shape: the smear itself still shows how far it moves each frame.
+    const smear = plane && !file && (!ev.slow || ev.ball) && (!track || conflict || track.sparse) ? clubBlur(history.around(ev.since), Overhead.W, Overhead.H, Overhead.scale, ev.since, 200, 40) : null;
+    const confidence=smear?'Moderate':!track||conflict?'Low':track.sparse||uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
+    const measured = smear ? { mph: smear.mph, pathDeg: smudge || Math.abs(m.path) > 45 ? 0 : m.path } : conflict ? null : track;
     // In a dim room the club smears into nothing between frames. The hit is still real, so it counts with the golfer's usual speed.
     const estimate = plane && !file && !measured && (!ev.slow || ev.ball) && (smudge || Math.abs(m.path) <= 45);
     if(plane){
       if(ev.mask)waiting={mask:ev.mask,clean,marked:base,time:now};
-      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
+      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : smear ? ' · '+smear.mph.toFixed(0)+' mph club speed, read from its blur' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
       statusEl.textContent += ev.mask ? ' Brush the mat, then set the next ball.' : ' Set the next ball.';
     }
     let clip;
     if(plane && !estimate)statusEl.textContent+=' · '+confidence+' confidence';
-    const seen=track || estimate && {impact:ev.since,points:[]};      // an estimated hit has a replay too, without the club path
+    const seen=!smear && track || (smear || estimate) && {impact:smear?smear.impact:ev.since,points:[]};      // an estimated hit has a replay too, without the club path
     if(seen){
       clip=history.clip(seen);
       if(publish)playImpact(replay,clip);
     }
     const id=++replayId, shareWide=publish && $('shareSwing').checked;
-    const attach=onReading({ type: 'cam', replayId:id, sparse:!!measured?.sparse, confidence:plane?confidence:null, conflict:!!conflict, clip:clip?.length?clip:undefined, estimate:!!estimate, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: smudge && measured ? measured.pathDeg : smudge && estimate ? 0 : m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
+    const attach=onReading({ type: 'cam', replayId:id, sparse:!!measured?.sparse, confidence:plane?confidence:null, conflict:!!conflict && !smear, blur:!!smear, clip:clip?.length?clip:undefined, estimate:!!estimate, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: smear || smudge && measured ? measured.pathDeg : smudge && estimate ? 0 : m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
     if(seen){
       const save=publish?rememberPhone(clip,($('liveClub').textContent||'Camera')+' · '+(estimate?'Estimated speed':confidence+' confidence')):attach;
       wide.trigger(seen.impact,frames=>{
@@ -1183,7 +1186,7 @@ function finishShot() {
   $('shotSource').textContent = [
     ...(optical&&p.cams.some(r=>r.sparse)?['Two-frame estimate']:[]),
     ...(optical?[p.cams.some(r=>r.confidence==='Moderate')?'Moderate confidence':'High confidence']:[]),
-    optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : estimate ? 'Hit counted · Club too blurred to time, so this uses your usual '+club+' speed · More light helps' : 'Speed from club average × your %',
+    optical && p.cams.some(r=>r.blur) ? 'Club speed read from its blur · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : estimate ? 'Hit counted · Club too blurred to time, so this uses your usual '+club+' speed · More light helps' : 'Speed from club average × your %',
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',
   ].join(' · ');
   showNumbers();

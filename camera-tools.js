@@ -70,6 +70,7 @@ function impactBuffer(){
       const slot=ring.length>=120?ring.shift():{pixels:new Uint8ClampedArray(px.length)};
       slot.t=t;slot.pixels.set(px);ring.push(slot);
     },
+    around:t=>ring.filter(f=>f.t>t-400 && f.t<t+230),
     clip(track){
       const c=document.createElement('canvas');c.width=Overhead.W;c.height=Overhead.H;
       const ctx=c.getContext('2d'), frames=[];
