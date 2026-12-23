@@ -403,9 +403,10 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async></script>
 <script src="sim.js?v=bag1"></script>
 <script src="saves.js?v=3"></script>
-<script src="tutorial.js?v=3"></script>
+<script src="tutorial.js?v=4"></script>
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
+<script src="hitwatch.js?v=1"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges2"></script>
 <script src="live-camera.js?v=2"></script>
@@ -524,6 +525,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   const stripCtx = strip.getContext('2d', {willReadFrequently:true});
   const markScale = 260;
   let lastPose=null, slideAt=0, followAt=-Infinity;
+  let watch=null, hitAt=0;                                         // the ball on the mat: see hitwatch.js
   let plane = null, taps = null, waiting = false, lastTime = -1, frameCount = 0, startTime = 0, fps = 0;
   const scanner=!file&&onClub?ClubScan.mount(panel,video,overlay,onClub,(watching=false)=>!!plane&&!waiting&&(watching||state==='idle')&&!closed,msg=>{
     if(publish)sendReplay?.({type:'scanStatus',message:msg});
@@ -548,7 +550,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   }
   function reset(){
     if(scanner?.active)scanner.stop("Scan canceled.");
-    wide.clear();history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null; lastPose=null; slideAt=0;
+    wide.clear();history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null; lastPose=null; slideAt=0; watch=null; hitAt=0;
     statusEl.textContent=taps ? prompts[taps.length] : plane ? 'Ready. Select your club on the range screen and swing.' : 'Tap the ball spot on the video.';
   }
   const overheadPrompts = ['Tap the middle of the short edge behind the ball.',
@@ -752,10 +754,23 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     return plane.render(wctx,frame,markScale);
   }
 
+  const matBox=()=>{const m=plane.mat,k=markScale;return {left:W/2+m.left*k,right:W/2+m.right*k,top:H/2+m.top*k,bottom:H/2+m.bottom*k};};
+  function ballWatch(px,now){
+    if(!watch){watch=HitWatch(W,H,markScale);watch.learn(base,matBox());}
+    return watch.push(px,now,slideAt);
+  }
+  // The mat as it lies now, ball included, is what the next swing is compared with.
+  function ballSet(px,why='ready'){
+    base=px.slice();det=null;state='idle';waiting=false;cleanSince=null;slideAt=0;hitAt=0;optical.reset();
+    if(why==='ready')watch.learn(base,matBox());
+    statusEl.textContent=watch.ball?'Ready. Ball set, swing when you like.':'Ready. Put the ball on its spot.';
+  }
+
   function step(now,frame) {
     if (!video.videoWidth || taps) return;
     if(waiting){
       const seen=matView(waiting.clean,frame,now);
+      if(seen && watch?.push(seen,now,slideAt)==='ready'){ballSet(seen);return;}
       if(seen && cleared(seen,now)){
         reset();
         statusEl.textContent='Pad clear. Ready for the next swing.';
@@ -766,6 +781,9 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (!px) return;                                               // the mat is still sliding
     const roi = getRoi(), thr = getThr();
     if (!base) { base = px.slice(); return; }
+    const act = plane && !file ? ballWatch(px,now) : null;
+    if (act === 'ready' || act === 'removed') { ballSet(px, act); return; }
+    if (act === 'hit') hitAt = now;
     // Strike detection lives in strikedet.js: a lasting, mark-shaped change next to the ball spot after a burst of motion.
     // Practice swings (motion, no mark) are reported and ignored; shadows and exposure changes don't count.
     if (!det || detRoi !== roi || detThr !== thr || detBall.x !== ball.x || detBall.y !== ball.y) { det = StrikeDet({ W, H, ball, roi, thr, long: plane ? Math.round(.2032 * markScale) : 0 }); det.setBase(base); detRoi = roi; detThr = thr; detBall = { x: ball.x, y: ball.y }; }
@@ -773,9 +791,12 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (ev) {
       if (ev.type !== 'strike') slideAt = 0;
       if (ev.type === 'swing') { state = 'swing'; tImpact = Date.now(); statusEl.textContent = 'Swing…'; }
-      else if (ev.type === 'practice') { optical.take(now); state = 'idle'; statusEl.textContent = 'Practice swing (no mark), ignored'; }
-      else if (ev.type === 'strike') { state = 'idle'; tImpact = Date.now(); if (slideAt) ev.since = Math.min(ev.since, slideAt); slideAt = 0; read(px, ev, now); }
+      else if (ev.type === 'practice') { if (!hitAt) optical.take(now); state = 'idle'; statusEl.textContent = 'Practice swing (no mark), ignored'; }
+      else if (ev.type === 'strike') { state = 'idle'; tImpact = Date.now(); if (slideAt) ev.since = Math.min(ev.since, slideAt); slideAt = 0;
+        if (watch && !hitAt && !watch.struck(ev.since)) { ballSet(px, 'touched'); return; }       // a hand or foot brushed the mat
+        ev.ball = !!hitAt; hitAt = 0; read(px, ev, now); return; }
     }
+    if (hitAt && now - hitAt > 500) { const since = hitAt; hitAt = 0; slideAt = 0; read(px, { since, ball: true }, now); }   // a clean strike leaves no mark
     // club reading pauses for 4 s after any swing, so a ball rolling away isn't mistaken for a club sole
     if (!plane && onClub && state === 'idle' && !ocrBusy && now - lastOcr > 1200 && Date.now() - tImpact > 4000) { lastOcr = now; readClub(px, roi, thr); }
   }
@@ -792,12 +813,12 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   }
 
   function read(px, ev, now) {
-    const roi = getRoi(), m = Sim.analyzeMark(ev.mask, W, H, ball, plane ? 90 : getTarget());
+    const roi = getRoi(), m = ev.mask ? Sim.analyzeMark(ev.mask, W, H, ball, plane ? 90 : getTarget()) : { n: 99, path: 0, faceRel: null, along: 0, lat: 0 };
     const clean = base;
-    base = px.slice(); det.setBase(base);                                     // the mark becomes the new "clean" mat
-    if (m.n < 15) { statusEl.textContent = 'Mark too small to read, ignored'; return; }
-    lastMark = m;
-    statusEl.textContent = 'Read the mark: path ' + m.path.toFixed(1) + '°' + (m.faceRel === null ? '' : ', face ' + (m.faceRel >= 0 ? '+' : '') + m.faceRel.toFixed(1) + '° to path');
+    base = px.slice(); det?.setBase(base); state = 'idle';                                     // the mark becomes the new "clean" mat
+    if (m.n < 15 && !ev.ball) { statusEl.textContent = 'Mark too small to read, ignored'; return; }
+    lastMark = ev.mask ? m : null;
+    statusEl.textContent = !ev.mask ? 'Ball hit' : 'Read the mark: path ' + m.path.toFixed(1) + '°' + (m.faceRel === null ? '' : ', face ' + (m.faceRel >= 0 ? '+' : '') + m.faceRel.toFixed(1) + '° to path');
     // Reject clips flattened to 30/60 fps or retimed by a slow-motion export.
     // Count actual media timestamps around the strike, independent of playback rate.
     const cadenceOK=!file || (recentIntervals.length>=20 &&
@@ -811,11 +832,11 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     const confidence=!track||conflict?'Low':track.sparse||uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
     const measured = conflict ? null : track;
     // In a dim room the club smears into nothing between frames. The hit is still real, so it counts with the golfer's usual speed.
-    const estimate = plane && !file && !measured && !ev.slow && (smudge || Math.abs(m.path) <= 45);
+    const estimate = plane && !file && !measured && (!ev.slow || ev.ball) && (smudge || Math.abs(m.path) <= 45);
     if(plane){
-      waiting={mask:ev.mask,clean,marked:base,time:now};
+      if(ev.mask)waiting={mask:ev.mask,clean,marked:base,time:now};
       statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
-      statusEl.textContent += ' Brush the pad clean to rearm.';
+      statusEl.textContent += ev.mask ? ' Brush the mat, then set the next ball.' : ' Set the next ball.';
     }
     let clip;
     if(plane && !estimate)statusEl.textContent+=' · '+confidence+' confidence';
