@@ -358,7 +358,7 @@ body.onRange #playBar>:not(#club):not(#undoBtn):not(#practiceMsg),body:not(.onRa
         <select id="partSel" aria-label="Holes to play"><option value="full">18 holes</option><option value="front">Front 9 · holes 1 to 9</option><option value="back">Back 9 · holes 10 to 18</option></select>
         <details id="players">
           <summary id="playerSummary">Players · Solo</summary>
-          <p class="muted">Share one camera. Take turns after each shot or putt. Lowest total wins.</p>
+          <p class="muted">Share one camera. Take turns after each shot. Putting finishes the hole. Lowest total wins.</p>
           <label>Golfers <select id="playerCount"><option value="1">Solo</option><option>2</option><option>3</option><option>4</option></select></label>
           <div id="roster"></div>
           <button id="startMatch" class="primary">Start new round</button>
@@ -477,7 +477,7 @@ body.onRange #playBar>:not(#club):not(#undoBtn):not(#practiceMsg),body:not(.onRa
 <script src="live-camera.js?v=2"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=6"></script>
-<script src="courses.js?v=look2"></script>
+<script src="courses.js?v=putts1"></script>
 <script src="games.js?v=1"></script>
 <script src="sound.js?v=2"></script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -1461,6 +1461,7 @@ function bindPlayers(){
   };
 }
 const puttable = () => round.lie === 'green' || (round.lie === 'cut' && Courses.dist(round.ball, round.h.pin) < Courses.GREEN_R + 4);
+const puttFeet = () => Math.max(1, Math.round(Courses.dist(round.ball, round.h.pin) * 3));
 function recommendClub(){
   const button=$('clubAdvice');
   button.hidden=mode!=='course'||!round||round.done||round.lie==='green'||handoff!==null;
@@ -1497,9 +1498,10 @@ function updateHole(msg) {
   const plays = Math.abs(rise) >= 2 ? ` (plays ${to + rise}, ${Math.abs(rise)} yd ${rise > 0 ? 'uphill' : 'downhill'})` : '';
   $('holeMsg').textContent = round.done
     ? `${msg} ${scoreName(round.strokes - h.par)} (${round.strokes}).`
-    : puttable() ? `${msg ? msg + '. ' : ''}Stroke ${round.strokes + 1}, putting.`
+    : puttable() ? `${msg ? msg + '. ' : ''}Stroke ${round.strokes + 1}, putting from ${puttFeet()} ft.`
     : (msg ? msg + '. ' : '') + `Stroke ${round.strokes + 1}, ${to} yd to the pin${plays}.`;
   $('puttBtn').hidden = round.done || !puttable();
+  if (!round.done && puttable()) { const o = Courses.puttOdds(Courses.dist(round.ball, h.pin)); $('puttBtn').textContent = o.high === 1 ? 'Tap in' : `Putt · ${o.low} or ${o.high}`; }
   $('nextHole').hidden = !round.done;
   $('nextHole').textContent = last ? 'New round' : 'Next hole';
   $('aimL').hidden = $('aimR').hidden = round.done||handoff!==null;
@@ -1668,10 +1670,10 @@ function bindCourse() {
   $('courseSel').onchange = () => openCourse($('courseSel').value);
   $('aimL').onclick = () => { aim -= 2; drawRange(); };
   $('aimR').onclick = () => { aim += 2; drawRange(); };
-  // ponytail: the putt reads the green itself and adds amateur error; feed it sensor stroke speed once putting swings are calibrated
+  // ponytail: one tap finishes the hole, with the number of putts set by distance; use a real stroke speed once putting swings are calibrated
   $('puttBtn').onclick = () => {
     if(pending||round.done||handoff!==null||!puttable())return;
-    keepUndo();carryCue='';afterStroke(Courses.putt(round));animate();
+    keepUndo();carryCue='';afterStroke(Courses.puttOut(round));animate();
   };
   $('nextHole').onclick = () => {
     if(handoff!==null){advanceTurn();return;}

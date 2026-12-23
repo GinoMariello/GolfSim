@@ -444,7 +444,7 @@ const Courses = (() => {
   const roll = (st, land, dirDeg, flatRoll) => rollFrom(st, land, dirDeg, Math.sqrt(2 * DECEL.fairway * flatRoll) * KEEP[lieAt(st.h, land)]);
 
   // Shared end of a stroke: penalties, bookkeeping, message.
-  function finish(st, from, rest, pts, holed) {
+  function finish(st, from, rest, pts, holed, extra = 0) {
     const h = st.h;
     let lie = lieAt(h, rest), note = '';
     const penalty = lie === 'ob' || lie === 'water' ? 1 : 0;
@@ -458,7 +458,7 @@ const Courses = (() => {
         : fromLocal(h, loc.along, w[1] + side * (w[3] + 3));
       lie = lieAt(h, rest); note = 'Water, penalty stroke. ';
     }
-    st.shots.push({ from, pts, rest, penalty, holed });
+    st.shots.push({ from, pts, rest, penalty: penalty + extra, holed });
     st.strokes = st.shots.reduce((sum, shot) => sum + 1 + shot.penalty, 0);
     st.ball = rest; st.lie = lie;
     if (holed) { st.done = true; return note + 'In the hole!'; }
@@ -505,17 +505,46 @@ const Courses = (() => {
     return { aim, speed };
   }
 
-  // One putt. With aim/speed it's the player's stroke; without, the green is read and an amateur's error is added.
-  // ponytail: error sizes tuned to amateur make rates (~90% at 3 ft, ~35% at 10 ft, <10% at 30 ft). Swap in sensor stroke speed later.
-  function putt(st, aimDeg, speed, rand = Math.random) {
+  // One putt with a given aim and speed (for a real stroke speed, once a sensor reads one).
+  function putt(st, aimDeg, speed) {
     if (st.done) return 'Hole complete.';
-    if (aimDeg == null) {
-      const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rand(); return (s - 3) / Math.sqrt(0.5); }; // ~N(0,1)
-      const read = readPutt(st);
-      aimDeg = read.aim + g() * 1.6; speed = read.speed * (1 + g() * 0.07);
-    }
     const b = st.ball, z0 = st.ground(...b), r = rollFrom(st, b, aimDeg, speed);
     return finish(st, b, r.rest, r.path.map(q => [q[0], q[1], st.ground(...q) - z0]), r.holed);
+  }
+
+  // How many putts a distance is worth: a tap-in is 1, close is 1 or 2, and past 20 feet is 2 or 3.
+  // more: the chance of the higher number. It climbs with distance, so 10 feet drops about 4 times in 10 and the edge three-putts about half the time.
+  function puttOdds(yd) {
+    const ft = yd * 3;
+    if (ft <= 3) return { low: 1, high: 1, more: 0 };
+    return ft <= 20 ? { low: 1, high: 2, more: 1 - 0.9 * Math.exp(-(ft - 3) / 8) } : { low: 2, high: 3, more: Math.min(0.5, 0.1 + (ft - 20) / 45) };
+  }
+  // Finish the hole from here. The putts are drawn as one path: each miss rolls by or stops short, and the last one drops.
+  // They are stored as a single shot whose extra putts count like penalty strokes, so saving, undo and the TV need nothing new.
+  function puttOut(st, rand = Math.random) {
+    if (st.done) return 'Hole complete.';
+    const from = st.ball, z0 = st.ground(...from), odds = puttOdds(dist(from, st.h.pin));
+    const putts = Math.min(rand() < odds.more ? odds.high : odds.low, Math.max(1, st.h.par + 5 - st.strokes));
+    const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rand(); return (s - 3) / Math.sqrt(0.5); };   // ~N(0,1)
+    const path = [];
+    let ball = from;
+    for (let left = putts; left > 0; left--) {
+      const here = { ...st, ball }, read = readPutt(here), d = dist(ball, st.h.pin);
+      let roll = null;
+      if (left > 1) for (let i = 0; i < 40; i++) {                  // a miss that leaves a shorter putt
+        const r = rollFrom(here, ball, read.aim + g() * 3, read.speed * (1 + g() * 0.1)), rest = dist(r.rest, st.h.pin);
+        if (!r.holed && lieAt(st.h, r.rest) === 'green' && rest < d * 0.9 && (!roll || rest < dist(roll.rest, st.h.pin))) { roll = r; if (rest < Math.max(1, d * 0.15)) break; }
+      }
+      // No natural roll found (a steep slope): roll straight, slowing down, into the cup or just short of it.
+      const glide = short => { const p = st.h.pin, k = 1 - short / d, n = Math.ceil(d * 4) + 4; return Array.from({ length: n + 1 }, (_, i) => { const u = k * (1 - (1 - i / n) ** 2); return [ball[0] + (p[0] - ball[0]) * u, ball[1] + (p[1] - ball[1]) * u]; }); };
+      if (!roll && left > 1) { const line = glide(Math.min(d / 2, Math.max(0.4, d * 0.08))); roll = { rest: line.at(-1), path: line }; }
+      if (!roll) { roll = rollFrom(here, ball, read.aim, read.speed); if (!roll.holed) roll = { rest: st.h.pin, path: glide(0) }; }
+      path.push(...roll.path);
+      if (left > 1) { ball = roll.rest; for (let i = 0; i < 12; i++) path.push(ball.slice()); }      // a beat before the next putt
+    }
+    path.push(st.h.pin.slice());
+    const msg = finish(st, from, st.h.pin.slice(), path.map(q => [q[0], q[1], st.ground(...q) - z0]), true, putts - 1);
+    return (putts === 1 ? 'One putt. ' : putts + ' putts. ') + msg;
   }
 
   // Where to aim by default: the pin if it's in range, else the center line at this club's carry.
@@ -533,6 +562,6 @@ const Courses = (() => {
   const yards = (name, part) => holesOf(name, part).reduce((s, h) => s + h.len, 0);
 
   return { PARTS, holesOf, COURSES, RANGE, targetSpot, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, waterQ, waterOutline, outlines, start, shotGround,
-    elevationTo, roll, rollFrom, bounceFrom, runOut, targetRun, applyShot, readPutt, putt, defaultAim, par, yards, dist };
+    elevationTo, roll, rollFrom, bounceFrom, runOut, targetRun, applyShot, puttOdds, puttOut, readPutt, putt, defaultAim, par, yards, dist };
 })();
 if (typeof module !== 'undefined') module.exports = Courses;
