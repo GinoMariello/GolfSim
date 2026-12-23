@@ -14,7 +14,7 @@
     const tut=document.querySelector('.tutorial');check(tut?.open,'tutorial opens for a new player');
     const next=()=>tut.querySelector('[data-x=next]').click();
     next();next();
-    for(let i=0;i<5;i++)tut.querySelector('[data-dot]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    for(let i=0;i<3;i++)tut.querySelector('[data-dot]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
     check(!tut.querySelector('[data-dot]')&&/That’s it/.test(tut.textContent),'corner practice');
     next();next();next();check(tut.querySelector('[data-x=next]').textContent==='Done','last step');next();
     await new Promise(r=>setTimeout(r,50));check(saves.player.taught&&!document.querySelector('.tutorial'),'tutorial done');

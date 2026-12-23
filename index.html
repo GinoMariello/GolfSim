@@ -110,6 +110,7 @@ details summary { cursor: pointer; color: var(--muted); }
 label.knob { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; }
 label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer); }
 .status { font-size: 13px; color: var(--muted); min-height: 1.4em; }
+.status.step { display: block; font-size: 18px; line-height: 1.35; color: var(--chalk); margin: 4px 0 10px; }
 
 /* course */
 .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: var(--bay); border-radius: 10px; padding: 4px; }
@@ -403,16 +404,16 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async></script>
 <script src="sim.js?v=bag1"></script>
 <script src="saves.js?v=3"></script>
-<script src="tutorial.js?v=4"></script>
+<script src="tutorial.js?v=5"></script>
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
 <script src="hitwatch.js?v=3"></script>
 <script src="clubblur.js?v=3"></script>
 <script src="swing-review.js?v=1"></script>
-<script src="camera-tools.js?v=edges4"></script>
+<script src="camera-tools.js?v=edges5"></script>
 <script src="live-camera.js?v=2"></script>
 <script src="clubreader.js"></script>
-<script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
+<script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=6"></script>
 <script src="courses.js?v=look2"></script>
 <script src="games.js?v=1"></script>
 <script src="sound.js?v=2"></script>
@@ -479,7 +480,9 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     <p class="muted" hidden>Place the tripod across from you and aim down at the mat. Tap both corners of the rear short edge, then follow the perimeter to the target end. Check that the arrow points toward the target.</p>
     <div class="row"><button class="primary">Calibrate mat</button><button hidden>Use standard camera</button></div>
     <p class="status" aria-live="polite"></p>`;
-  overlay.parentElement.before(panel);
+  // The next step and the picture come first; everything optional sits below them.
+  statusEl.classList.add('step');statusEl.setAttribute('aria-live','polite');
+  overlay.parentElement.before(statusEl);overlay.parentElement.after(panel);
   const [calibrate,standard] = panel.querySelectorAll('button'), info = panel.querySelector('.status');
   const position=panel.querySelector('select'), angleHelp=panel.querySelectorAll('.muted')[1];
   const guide=document.createElement('p'),auto=document.createElement('button'), replay=document.createElement('div');
@@ -552,11 +555,11 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   function reset(){
     if(scanner?.active)scanner.stop("Scan canceled.");
     wide.clear();history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null; lastPose=null; slideAt=0; watch=null; hitAt=0;
-    statusEl.textContent=taps ? prompts[taps.length] : plane ? 'Ready. Select your club on the range screen and swing.' : 'Tap the ball spot on the video.';
+    statusEl.textContent=taps ? prompts[taps.length] : plane ? (file ? 'Ready.' : 'Mat set. Pick your club, put a ball on its spot and wait for Ready.') : 'Tap the ball spot on the video.';
   }
   const overheadPrompts = ['Tap the middle of the short edge behind the ball.',
     'Tap the middle of the opposite short edge toward the target.',
-    'Tap the ball spot on the clean pad before placing a foam ball.'];
+    'Tap the spot where the ball goes, with no ball on the mat yet.'];
   const angledPrompts = [
     '1/5 · Tap either corner of the rear short edge, away from the target.',
     '2/5 · Tap the other corner of that same rear edge.',
@@ -696,7 +699,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       if(now-startTime>=1000){
         fps=Math.round(1000*(frameCount-1)/(now-startTime)); frameCount=0;
         info.textContent=file ? fps+' frames per video second · '+now.toFixed(0)+' ms' : fps+' fps processed · '+(mode==='capture'?'Direct capture':'Preview frames')+
-          (fps<55?' · Fast swings may be missed.':'')+(wake?'':' · Keep screen awake.');
+          (fps<45?' · Fast swings may be missed.':'')+(wake?'':' · Keep screen awake.');
       }
       seenAt=Date.now();
       if(now-lastReport>=(file?250:500)){
@@ -764,7 +767,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   function ballSet(px,why='ready'){
     base=px.slice();det=null;state='idle';waiting=false;cleanSince=null;slideAt=0;hitAt=0;optical.reset();
     if(why==='ready')watch.learn(base,matBox());
-    statusEl.textContent=watch.ball?'Ready. Ball set, swing when you like.':'Ready. Put the ball on its spot.';
+    statusEl.textContent=watch.ball?'Ready. Ball set, swing when you like.':'Put a ball on its spot.';
   }
 
   function step(now,frame) {
@@ -774,7 +777,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       if(seen && watch?.push(seen,now,slideAt)==='ready'){ballSet(seen);return;}
       if(seen && cleared(seen,now)){
         reset();
-        statusEl.textContent='Pad clear. Ready for the next swing.';
+        statusEl.textContent='Mat clean. Put the next ball on its spot.';
       }
       return;
     }
@@ -910,7 +913,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if(closed || !video.videoWidth) return null;
     const live=Date.now()-seenAt<3000, rate=live?fps:0;
     return {fps:rate,setup:!!taps,position:position.value,help:statusEl.textContent,check:live?guide.textContent:'The phone is not reading camera frames, so swings will be missed. Reload GolfSim on the phone.',
-      state:!live?'Not reading frames':taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!rate?'Checking frame rate':!file && rate<55?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'};
+      state:!live?'Not reading frames':taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!rate?'Checking frame rate':!file && rate<45?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'};
   }
   return { reset, close, remote, opened, status, scan:scanner?.scan };
 }
@@ -1125,6 +1128,7 @@ function onReading(r) {
   if(mode==='course' && (handoff!==null || round?.done))return;
   if (!r || (r.type !== 'cam' && r.type !== 'swing')) return;
   let attach;
+  if(r.type==='cam' && r.overhead && !r.recording && !r.demo && r.speedMph>topSpeed($('club').value)) r={...r,speedMph:null,blur:false,sparse:false,confidence:'Low',estimate:true};
   if(r.type==='cam'){
     $('impactReplay').hidden=true;
     if(r.clip){
@@ -1151,7 +1155,14 @@ function onReading(r) {
   return attach;
 }
 
-const lastSpeed = {};
+const lastSpeed = {}, speedKey = club => golfers[activePlayer]?.name + '/' + club;
+// Nobody swings an 8 iron at 128 mph: a speed far beyond the club's usual one is a misreading.
+const topSpeed = club => Math.max(60, Sim.CLUBS[club].speed * 1.35);
+// This session's last measured speed, or the last one saved for this player.
+function lastSpeedFor(club) {
+  const v = lastSpeed[speedKey(club)] ?? (golfers[activePlayer]?.name === me() ? saves.player.shots.findLast(s => s.club === club)?.speed : 0);
+  return v >= 3 && v <= topSpeed(club) ? v : 0;
+}
 function finishShot() {
   if(!pending)return;
   const p = pending; clearTimeout(p.timer);pending = null;
@@ -1173,11 +1184,11 @@ function finishShot() {
     $('vPath').textContent=avg('path').toFixed(1)+'°';
     return;
   }
-  const known = estimate && lastSpeed[activePlayer + club];                // a hit too blurred to time most likely went like the one before it
+  const known = estimate && lastSpeedFor(club);                // a hit too blurred to time most likely went like the one before it
   const speedMph = optical ?? Math.min(140, peak
     ? peak / 100 * knob('kSensorK')
     : known || c.speed * knob('kSpeedPct') / 100);
-  if (optical && !p.cams.some(r => r.demo)) lastSpeed[activePlayer + club] = optical;
+  if (optical && !p.cams.some(r => r.demo)) lastSpeed[speedKey(club)] = optical;
   const path = Math.max(-20, Math.min(20, avg('path')));
   // Face: read from the mark's end slant when a camera could (face = path + face-to-path); otherwise estimated from the path.
   const faceReads = marks.map(m => m.faceRel).filter(v => Number.isFinite(v));
