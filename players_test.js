@@ -25,10 +25,26 @@
     $('demo').click();finishShot();check(practice.shots.length===2&&saves.player.shots.length===1,'demo not saved');
     tapTarget(Courses.targetSpot(targetOf(150)));check(practice.target===150&&practice.mode==='target','tap a flag');
     const club=$('club').value;swing(Sim.CLUBS[club].speed);check(practice.shots.at(-1).away<20,'aimed at the flag: '+practice.shots.at(-1).away);
-    setPractice('challenge');
-    for(let i=0;i<10;i++){check(practice.game?.n===i,'challenge shot '+i);swing(Sim.CLUBS[$('club').value].speed);}
-    check(!practice.game&&saves.player.challenge>0&&/New best/.test($('practiceMsg').textContent),'challenge: '+$('practiceMsg').textContent);
-    const best=saves.player.challenge;
+    // Mini games: every one plays to the end from its button, alone and with three golfers
+    const hit=()=>swing(Sim.CLUBS[$('club').value].speed*(.94+.1*Math.random()),Math.random()*3-1.5),scores={};
+    for(const count of [1,3]){
+      Object.keys(Games.LIST).forEach((id,i)=>{
+        tab('tabGames');practice.count=count;$('gameList').querySelectorAll('button')[i].click();
+        check(practice.game?.id===id&&!$('gameBoard').hidden&&$('gameList').hidden,'game starts '+id);
+        if(id==='jackpot')$('targetRow').children[2].click(),check(practice.game.target===150&&practice.target===150,'pick a flag');
+        const saved=saves.player.shots.length;let n=0;
+        while(!practice.game.over){check(n++<200,'stuck '+id);hit();}
+        check(saves.player.shots.length-saved===practice.game.players[0].n,'only the signed-in golfer’s balls are kept');
+        check(/Final score|wins|Tie/.test($('practiceMsg').textContent)&&!$('gameAgain').hidden,'ending '+id+': '+$('practiceMsg').textContent);
+        if(count===1){scores[id]=saves.player.bests[id]||0;if(practice.game.players[0].score)check(scores[id]===practice.game.players[0].score&&/personal best/.test($('practiceMsg').textContent),'best '+id);}
+        $('gameQuit').click();check(!$('gameList').hidden&&!practice.game,'back to the list');
+      });
+    }
+    practice.count=1;$('gameList').querySelectorAll('button')[1].click();const was={...saves.player.bests};
+    for(let i=0;i<5;i++){$('demo').click();finishShot();}
+    check(practice.game.over&&JSON.stringify(was)===JSON.stringify(saves.player.bests),'demo game keeps the old best');
+    tab('tabRange');check(!practice.game&&!$('practiceMode').hidden&&$('gameList').hidden,'back to practice');
+    const best=scores;
     // Rounds resume where they stopped
     tab('tabCourse');$('courseSel').value='The Short Loop';$('courseSel').onchange();
     const play=()=>puttable()?$('puttBtn').click():swing(Sim.CLUBS[$('club').value].speed*(.92+.1*Math.random()));
@@ -56,7 +72,7 @@
     // Damaged progress never blocks play
     for(const bad of [{},{i:2},{i:0,golfers:[{name:'x',scores:[],state:{ball:[0],lie:'tee'}}]},7]){saves.saveProgress('Pine Hollow',bad);openCourse('Pine Hollow');check(round.course==='Pine Hollow'&&round.i===0&&!round.strokes,'bad progress');}
     showSaves();const text=document.querySelector('dialog.sheet').innerText;
-    check(/The Short Loop/.test(text)&&/Best 10-shot challenge: \d+/.test(text)&&/Kim/.test(text),'saves page');
+    check(/The Short Loop/.test(text)&&/Game bests/.test(text)&&/Kim/.test(text),'saves page');
     document.querySelector('dialog.sheet button').click();
     return {ok:true,challenge:best,rounds:saves.player.rounds,clubs:Saves.distances(saves.player.shots).length,bytes:localStorage.getItem(KEY).length};
   }finally{if(prior===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,prior);}

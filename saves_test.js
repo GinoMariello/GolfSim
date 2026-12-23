@@ -12,15 +12,16 @@ assert.equal(s.addRound('Pine Hollow', 36, [{ name: 'Sam', scores: [4, 5] }, { n
 s.signIn('DAD'); assert.equal(s.names.length, 2, 'names ignore case'); assert.deepEqual(s.player.rounds[0].scores, [3, 4]);
 const again = Saves.open(d); assert.equal(again.player.name, 'Dad'); assert.equal(again.player.knobs.kHand, 'left'); assert.equal(again.player.progress['Pine Hollow'].i, 3, 'survives a reload');
 again.signIn('Sam'); s.addShot(shot(5)); assert.equal(s.player.name, 'Sam', 'two tabs share one store'); s.signIn('Dad');
-assert(s.challenge(60) && !s.challenge(50)); assert.equal(s.player.challenge, 60);
+assert(s.best('Dad', 'challenge', 60) && !s.best('dad', 'challenge', 50) && !s.best('Nobody', 'challenge', 90)); assert.equal(s.player.bests.challenge, 60);
 
 // Backups restore elsewhere and merge without losing or doubling anything.
 const file = s.backup(), other = Saves.open(disk());
 assert.equal(other.restore(file), 2); assert.equal(other.player.name, 'Dad'); assert.equal(other.player.shots.length, 2);
-other.addShot(shot(7)); other.restore(file); assert.equal(other.player.shots.length, 3);
+assert.equal(other.player.bests.challenge, 60); other.addShot(shot(7)); other.restore(file); assert.equal(other.player.shots.length, 3);
 for (const bad of ['', '{', '[]', 'null', '{"players":{}}', '{"app":"golfsim","players":{"x":5,"y":{"name":""}}}']) assert.equal(other.restore(bad), 0, bad);
 other.restore('{"app":"golfsim","players":{"p:eve":{"name":"Eve","shots":[{"t":1,"club":"PW","carry":"<b>"},null],"rounds":[{"t":1,"course":"X","par":36,"scores":["9"]}],"knobs":{"__proto__":{"a":1}},"progress":7}}}');
 other.signIn('Eve'); assert.equal(other.player.shots.length + other.player.rounds.length, 0, 'bad entries dropped');
+assert.equal(other.restore('{"app":"golfsim","players":{"p:old":{"name":"Old","challenge":44}}}'), 1); other.signIn('Old'); assert.equal(other.player.bests.challenge, 44, 'first version’s best carries over');
 s.remove('Dad'); assert(!s.signedIn); assert.deepEqual(s.names, ['Sam']);
 
 // Damaged saves are set aside, not wiped; blocked storage still lets you play.

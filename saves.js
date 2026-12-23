@@ -6,7 +6,7 @@ const Saves = (() => {
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const cleanName = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 16);
   const idOf = name => 'p:' + cleanName(name).toLowerCase();
-  const blank = name => ({ name, created: Date.now(), knobs: {}, shots: [], rounds: [], progress: {}, last: null, taught: false, challenge: 0 });
+  const blank = name => ({ name, created: Date.now(), knobs: {}, shots: [], rounds: [], progress: {}, last: null, taught: false, bests: {} });
 
   // Keep only well-formed data: a backup file can come from anywhere.
   function cleanPlayer(raw) {
@@ -20,7 +20,7 @@ const Saves = (() => {
     for (const [k, v] of Object.entries(obj(p.progress))) if (k !== '__proto__' && v && typeof v === 'object') out.progress[k] = v;   // checked again when the round is resumed
     if (typeof p.last === 'string') out.last = p.last;
     out.taught = p.taught === true;
-    if (num(p.challenge)) out.challenge = Math.max(0, Math.min(100, p.challenge));
+    for (const [k, v] of Object.entries({ challenge: p.challenge, ...obj(p.bests) })) if (/^[a-z]{1,12}$/.test(k) && num(v) && v > 0) out.bests[k] = Math.min(9999, v);   // challenge: how the first version stored it
     return out;
   }
   function cleanAll(raw) {
@@ -74,8 +74,13 @@ const Saves = (() => {
       taught() { edit(p => { p.taught = true; }); },
       setKnob(k, v) { edit(p => { p.knobs[k] = String(v); }); },
       addShot(s) { edit(p => { p.shots.push(s); p.shots = p.shots.slice(-MAX_SHOTS); }); },
-      // Best 10-shot challenge score; returns true for a new best.
-      challenge(points) { return edit(p => { const best = points > p.challenge; if (best) p.challenge = points; return best; }); },
+      // Mini-game score for a saved player; returns true for a new best.
+      best(name, game, score) {
+        return change(d => {
+          const p = d.current === GUEST && !cleanName(name) ? own(d) : d.players[idOf(name)];
+          const best = !!p && score > (p.bests[game] || 0); if (best) p.bests[game] = score; return best;
+        });
+      },
       saveProgress(course, snap) { edit(p => { p.progress[course] = snap; p.last = course; }); },
       clearProgress(course) { edit(p => { delete p.progress[course]; p.last = course; }); },
       // Every golfer in the group who is also a saved player here gets the round.
@@ -101,7 +106,7 @@ const Saves = (() => {
           for (const id of ids) {
             const a = d.players[id], b = from.players[id];
             d.players[id] = !a ? b : { ...a, shots: union(a.shots, b.shots).slice(-MAX_SHOTS), rounds: union(a.rounds, b.rounds).slice(-MAX_ROUNDS),
-              progress: { ...b.progress, ...a.progress }, knobs: { ...b.knobs, ...a.knobs }, challenge: Math.max(a.challenge, b.challenge), taught: a.taught || b.taught };
+              progress: { ...b.progress, ...a.progress }, knobs: { ...b.knobs, ...a.knobs }, bests: Object.fromEntries([...new Set([...Object.keys(a.bests), ...Object.keys(b.bests)])].map(k => [k, Math.max(a.bests[k] || 0, b.bests[k] || 0)])), taught: a.taught || b.taught };
           }
           if (d.current === GUEST) d.current = ids.includes(from.current) ? from.current : ids[0];
         });
