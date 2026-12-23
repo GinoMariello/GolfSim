@@ -38,13 +38,63 @@ const Courses = (() => {
       { par: 3, len: 215, template: 'Biarritz', bunkers: [[205, -16, 5], [205, 16, 5]] },
       { par: 5, len: 520, template: 'Double Plateau', bend: [270, -15], bunkers: [[280, 22, 9], [505, -15, 6], [505, 15, 6]] },
     ] },
+    // pack: these courses' 3D dressing lives together in holes3d/<pack>.js
+    'The Short Loop': { fw: 17, pack: 'more-courses', holes: [
+      { par: 3, len: 95, bunkers: [[88, -16, 5]] },
+      { par: 3, len: 120, bunkers: [[112, 15, 5]] },
+      { par: 3, len: 75 },
+      { par: 3, len: 140, water: [[118, 34, 24, 13]] },
+      { par: 3, len: 105, bunkers: [[91, 0, 5]] },
+      { par: 3, len: 85, bunkers: [[86, -16, 5], [82, 15, 4]] },
+      { par: 3, len: 130, water: [[72, 0, 18, 38]] },
+      { par: 3, len: 65, bunkers: [[66, 16, 4]] },
+      { par: 3, len: 150, bunkers: [[138, -14, 6], [152, 16, 5]] },
+    ] },
+    'Copper Mesa': { fw: 21, style: 'desert', pack: 'more-courses', holes: [
+      { par: 4, len: 375, bend: [225, 12], bunkers: [[235, -22, 8], [360, 15, 6]] },
+      { par: 4, len: 330, bunkers: [[215, 0, 7], [316, -14, 6]] },
+      { par: 3, len: 170, bunkers: [[156, 10, 6], [172, -16, 5]] },
+      { par: 5, len: 530, bend: [280, 25], bunkers: [[265, -24, 9], [420, 20, 7], [515, -15, 6]] },
+      { par: 4, len: 415, bend: [250, -12], bunkers: [[255, 23, 8]] },
+      { par: 3, len: 200, bunkers: [[190, -15, 7], [204, 15, 5]] },
+      { par: 4, len: 390, bend: [215, -28], bunkers: [[220, 26, 9], [376, 14, 6]] },
+      { par: 5, len: 505, bend: [270, -10], water: [[405, 0, 13, 42]], bunkers: [[490, 15, 6]] },
+      { par: 4, len: 425, bunkers: [[265, 20, 8], [410, -15, 6], [412, 15, 6]] },
+    ] },
+    'Cloudline Ridge': { fw: 18, style: 'alpine', pack: 'more-courses', holes: [
+      { par: 4, len: 395, bend: [235, -14], bunkers: [[245, 21, 8]] },
+      { par: 3, len: 180, bunkers: [[168, -14, 6]] },
+      { par: 4, len: 355, bend: [205, 26], bunkers: [[212, -22, 8], [342, -13, 5]] },
+      { par: 5, len: 540, bend: [290, 14], bunkers: [[300, -21, 8], [525, 14, 6]] },
+      { par: 4, len: 425, bunkers: [[255, -19, 7]] },
+      { par: 3, len: 155, water: [[88, 0, 22, 40]], bunkers: [[160, 15, 5]] },
+      { par: 4, len: 405, bend: [240, -20], bunkers: [[250, 22, 8], [392, 14, 6]] },
+      { par: 5, len: 515, bend: [275, -22], bunkers: [[285, 23, 9], [500, -15, 6]] },
+      { par: 4, len: 380, bend: [225, 8], water: [[325, 0, 11, 40]] },
+    ] },
+    'Blackwater Bend': { fw: 19, pack: 'more-courses', holes: [
+      { par: 4, len: 365, bend: [220, -12], water: [[255, 38, 70, 13]] },
+      { par: 5, len: 495, bend: [265, 18], water: [[395, 0, 12, 42]], bunkers: [[270, -23, 8]] },
+      { par: 3, len: 160, water: [[90, 0, 32, 38]], bunkers: [[162, -16, 5]] },
+      { par: 4, len: 400, bend: [240, 22], water: [[225, 42, 60, 15]], bunkers: [[388, -15, 6]] },
+      { par: 4, len: 340, water: [[285, 0, 10, 40]], bunkers: [[225, 21, 7]] },
+      { par: 4, len: 435, bend: [260, -8], bunkers: [[270, 21, 8], [420, 15, 6]] },
+      { par: 3, len: 185, water: [[150, -36, 45, 14]], bunkers: [[188, 16, 5]] },
+      { par: 5, len: 525, bend: [285, -24], water: [[290, 41, 75, 14]], bunkers: [[510, -15, 6]] },
+      { par: 4, len: 385, bend: [230, 15], water: [[340, -36, 40, 13]], bunkers: [[372, 15, 6]] },
+    ] },
   };
+  // The driving range: one wide field with target greens. Kept out of COURSES because it isn't a course to score.
+  // targets: [yards, degrees right(+)/left(-) of straight, green radius]
+  const RANGE = 'Driving Range';
+  const FIELD = { par: 4, len: 330, targets: [[50, -9, 7], [100, 7, 9], [150, -6, 10], [200, 5, 11], [250, -3, 13]] };
+  const targetSpot = ([yd, deg]) => [yd * Math.sin(deg * Math.PI / 180), yd * Math.cos(deg * Math.PI / 180)];
   const GREEN_R = 13, ROUGH = 45, OB = 70, CUT = 2.5, CUP = 0.06;   // CUP: 4.25-inch hole radius in yards
   // Next shot's ball speed multiplier by lie. ponytail: flat factors; real sims vary spin and launch too.
   const LIE_SPEED = { tee: 1, fairway: 1, cut: 0.97, green: 1, rough: 0.88, bunker: 0.75, trees: 0.55 };
 
   function hole(courseName, i) {
-    const c = COURSES[courseName], s = c.holes[i];
+    const c = courseName === RANGE ? { fw: 48, holes: [FIELD] } : COURSES[courseName], s = c.holes[i];
     const line = [[0, 0]];
     if (s.bend) {
       const [at, deg] = s.bend, r = deg * Math.PI / 180;
@@ -98,6 +148,12 @@ const Courses = (() => {
   }
 
   function lieAt(h, p) {
+    if (h.targets) {
+      if (h.targets.some(t => dist(p, targetSpot(t)) < t[2])) return 'green';
+      if (h.targets.some(t => dist(p, targetSpot(t)) < t[2] + CUT)) return 'cut';
+      if (Math.abs(p[0]) < 14 && Math.abs(p[1]) < 5) return 'tee';
+      return Math.abs(p[0]) < h.fw && p[1] > 0 ? 'fairway' : Math.abs(p[0]) < 62 ? 'rough' : 'trees';
+    }
     const dx = p[0] - h.pin[0], dy = p[1] - h.pin[1], dp = Math.hypot(dx, dy), gr = greenR(h, Math.atan2(dy, dx));
     const { along, off } = toLocal(h, p);
     if (bunkerQ(h, along, off) < 1) return 'bunker';                                  // greenside bunkers bite into the green
@@ -319,7 +375,7 @@ const Courses = (() => {
   const par = name => COURSES[name].holes.reduce((s, h) => s + h.par, 0);
   const yards = name => COURSES[name].holes.reduce((s, h) => s + h.len, 0);
 
-  return { COURSES, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, outlines, start, shotGround,
+  return { COURSES, RANGE, targetSpot, GREEN_R, ROUGH, OB, LIE_SPEED, hole, toLocal, fromLocal, lieAt, bunkerQ, outlines, start, shotGround,
     elevationTo, roll, rollFrom, bounceFrom, runOut, targetRun, applyShot, readPutt, putt, defaultAim, par, yards, dist };
 })();
 if (typeof module !== 'undefined') module.exports = Courses;

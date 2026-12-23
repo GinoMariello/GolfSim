@@ -22,9 +22,12 @@ const r = analyzeMark(m, w, h, { x: 20, y: 20 }, 0);
 assert(r.path > 10 && r.path < 25, 'path from streak ' + r.path);
 assert(analyzeMark(new Uint8Array(4), 2, 2, { x: 0, y: 0 }, 0).n === 0, 'empty mask');
 // courses
-const C = require('./courses.js');
+const C = global.Courses = require('./courses.js');
 let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (const name of Object.keys(C.COURSES)) assert([35, 36].includes(C.par(name)), name + ' par');
+for (const name of Object.keys(C.COURSES)) assert((name === 'The Short Loop' ? [27] : [35, 36]).includes(C.par(name)), name + ' par');
+// range: target greens hold the ball where the yardage says
+for (const t of C.hole(C.RANGE, 0).targets) assert(C.lieAt(C.hole(C.RANGE, 0), C.targetSpot(t)) === 'green' && Math.abs(Math.hypot(...C.targetSpot(t)) - t[0]) < 1e-6, 'range target ' + t[0]);
+assert.strictEqual(C.lieAt(C.hole(C.RANGE, 0), [0, 0]), 'tee');
 const h6 = C.hole('Pine Hollow', 5);
 assert.strictEqual(C.lieAt(h6, [0, 100]), 'water', 'pond in front of hole 6');
 assert.strictEqual(C.lieAt(h6, h6.pin), 'green');
@@ -83,7 +86,7 @@ function checkRounds(terrain) {
     }
     const mean=totals.reduce((a,b)=>a+b,0)/totals.length;
     console.log(name,terrain?'terrain':'flat','20 rounds',Math.min(...totals),Math.max(...totals),'mean',mean);
-    assert(mean>=30 && mean<=(terrain?60:55), name+' implausible average');
+    assert(mean>=(C.par(name)<30?20:30) && mean<=(terrain?60:55), name+' implausible average');
   }
 }
 checkRounds(false);

@@ -78,7 +78,10 @@ The cadence check cannot authenticate footage or detect synthetic duplicated fra
 - **Club reading** uses the calibrated camera scanner in `club-scan.js`. It matches colored tags, compares saved images and checks isolated upright stamp shapes against system fonts. The separate standard camera path uses `clubreader.js` with Tesseract. The PaddleOCR files are for experiments.
 - **Physics** (`sim.js`): per-club speed, smash factor, launch and spin, then ball flight with drag, spin lift and spin decay, with a speed knob for per-player calibration.
 - **Wind and air** (`sim.js`, `index.html`): wind speed and direction, temperature and altitude sliders. Drag and lift act on the ball's speed through the air, so a headwind costs carry, a crosswind pushes the ball sideways and thin air flies farther. On a course the wind is fixed to the hole; on the range it is relative to the shot. A wind arrow shows on the range and on the 2D and 3D course views. In offline tests a 15 mph wind moves a 211-yard driver carry to 197 yards into the wind and 217 yards downwind (`node wind_test.js`).
-- **Courses** (`courses.js`, `view3d.js`, `holes3d/`): three 9-hole courses (Pine Hollow, Saltmarsh Links, The Templates) rendered in 3D, plus putting.
+- **Courses** (`courses.js`, `view3d.js`, `holes3d/`): seven 9-hole courses rendered in 3D, plus putting: Pine Hollow, Saltmarsh Links, The Templates, The Short Loop (all par 3s, the easiest start), Copper Mesa (desert), Cloudline Ridge (mountains) and Blackwater Bend (water).
+- **Driving range** (`index.html`, `courses.js`): target greens from 50 to 250 yards in 2D and 3D, with free practice, aim at a target, and a scored 10-shot challenge.
+- **Players and saves** (`saves.js`): signing in is just picking a name; there is no password or server. Rounds in progress, finished scores, measured range distances and golfer settings stay in the browser on that device. A backup file moves them to another device. Demo swings are never saved to a player's record.
+- **How to play** (`tutorial.js`): a six-step guide that opens for each new player and lets them practice tapping the mat corners.
 - **Phone link**: a phone pairs with the game page over WebRTC (PeerJS) and sends forearm motion and camera events.
 
 ## Results so far
@@ -102,12 +105,16 @@ Needs only a static server.
 ```bash
 python3 -m http.server 8766
 # open http://localhost:8766/index.html
+node saves_test.js   # players, saved rounds and shots, backups
+node check3d.js   # terrain and scenery of every hole
 node check.js   # physics, 120 scoring rounds, putting and club-reading checks
 node wind_test.js   # wind and air-density checks
 node floor_test.js    # untaped steel over ten floors at 60 fps, judged by the worst one
 node silver_test.js   # untaped steel clubheads: reflections, shaft, blur, ball, shadow and floor color
 node shot_test.js   # strike sensitivity (evaluate it in a fresh browser tab with the app loaded to check shot handling)
 ```
+
+Evaluate `players_test.js` and `multiplayer_test.js` in a fresh browser tab with the app loaded to check sign-in, saves, range games and full rounds.
 
 Test pages (open the same way): `strike_test.html` (strike detector), `club_test2.html` (club reader), `real_test.html`, `det_test.html`.
 

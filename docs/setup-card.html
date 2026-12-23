@@ -1,49 +1,52 @@
-<!doctype html><meta charset="utf-8"><title>GolfSim setup card</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>GolfSim setup card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=block">
 <style>
+/* One letter page. The four steps are played down a golf hole: tee at the top, green at the bottom. */
 @page{size:letter;margin:0}*{box-sizing:border-box}
-body{margin:0;width:8.5in;height:11in;padding:.36in .6in;font:12.6px/1.33 "Avenir Next",Helvetica,sans-serif;color:#13231a;display:flex;flex-direction:column;gap:.12in}
-header{display:flex;justify-content:space-between;align-items:center;gap:.4in;border-bottom:3px solid #2f6b3d;padding-bottom:.18in}
-h1{font-size:42px;line-height:1;margin:0 0 8px;color:#1f4029}h2{font-size:19px;margin:0 0 5px;color:#2f6b3d}
-header p{margin:0;font-size:17px;max-width:4.4in}.qr{text-align:center;font-size:11px;flex:none}.qr img{width:1.4in;display:block;image-rendering:pixelated;margin:0 auto 3px}
-ol{margin:0;padding-left:1.35em}li{margin:0 0 5px}ul{margin:0;padding-left:1.15em}ul li{margin-bottom:3px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:.35in}.box{background:#eef5ee;border-radius:10px;padding:.15in .2in}
-svg{width:100%;height:auto;display:block}.safe{border:2px solid #d2402f;border-radius:10px;padding:.11in .2in;font-weight:600}
+:root{--ink:#13231a;--deep:#1f4029;--turf:#2f6b3d;--fair:#a8cf96;--rough:#d9e8cf;--red:#d8392a;--flag:#ffd84a}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;width:8.5in;height:11in;overflow:hidden;font:14.5px/1.4 "IBM Plex Sans",sans-serif;color:var(--ink);display:grid;grid-template-rows:156px 632px 1fr}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;line-height:1}
+header{background:var(--deep);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 46px;position:relative}
+h1{font-size:78px;letter-spacing:-.01em}header p{margin:6px 0 0;font-size:18px;color:#d5e5d6}
+.qr{display:flex;align-items:center;gap:16px;font-weight:600;line-height:1.3;text-align:right}.qr small{display:block;font-weight:400;font-size:12.5px;color:#d5e5d6}
+.qr img{width:128px;height:128px;padding:9px;background:#fff;border-radius:8px;image-rendering:pixelated}
+main{display:grid;grid-template-columns:196px 1fr}
+.hole{display:block;width:196px;height:632px}
+.steps{display:grid;grid-template-rows:128px 180px 172px 1fr;padding:22px 46px 0 26px}
+h2{font-size:29px;color:var(--deep);margin-bottom:7px}
+p{margin:0}.steps p+p{margin-top:5px}
+.with{display:grid;grid-template-columns:1fr 218px;gap:22px;align-items:start}.with svg{width:100%;height:auto;display:block}
+svg text{font:600 13px "IBM Plex Sans",sans-serif;fill:var(--ink)}
+.hole text{font:700 30px "Barlow Condensed",sans-serif;fill:#fff;text-anchor:middle}
+footer{display:grid;grid-template-columns:1fr 1.42fr;gap:14px 30px;align-content:space-evenly;padding:12px 46px;background:#eef4e9;font-size:13px;line-height:1.42}
+h3{font-size:21px;color:var(--deep);margin-bottom:6px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}dt{font-weight:600}dd{margin:0}
+.safe{grid-column:1/-1;background:var(--red);color:#fff;font-weight:600;font-size:14.5px;border-radius:7px;padding:10px 16px}
 </style>
-<header><div><h1>GolfSim</h1><p>Hit off your mat and watch the shot fly on your phone or computer.</p></div>
-<div class="qr"><img src="qr.png" alt="QR code">ginomariello.github.io/GolfSim</div></header>
-<div class="safe">Clear the space first. Keep people, pets, the tripod and the ceiling well outside your full swing. Use a foam ball or no ball indoors.</div>
-<div class="two"><section><h2>1. Get the app</h2><ol>
-<li>Scan the code with your iPhone and open it in Safari.</li>
-<li>Tap <b>Share</b> (it may be under <b>•••</b>), then <b>Add to Home Screen</b>.</li>
-<li>Open <b>GolfSim</b> from your Home Screen. You need internet.</li></ol></section>
-<section><h2>2. Set up the mat</h2><ul>
-<li>Lay the mat with its long side pointing at the target.</li>
-<li>Put the tripod across the mat from you, with the phone's back camera aimed down at it.</li>
-<li>Show the whole mat and about 8 feet along the swing.</li>
-<li>Use bright, even light.</li></ul></section></div>
-<svg style="width:4.9in;margin:0 auto;flex:none" viewBox="0 0 700 172" font-family="Avenir Next,Helvetica" font-size="13" fill="#13231a">
-<rect x="250" y="62" width="160" height="58" rx="4" fill="#2f6b3d"/><circle cx="330" cy="91" r="6" fill="#fff"/>
-<path d="M228 91h-118m13-8-13 8 13 8" stroke="#d2402f" stroke-width="3" fill="none"/><text x="58" y="96">Target</text>
-<rect x="318" y="8" width="24" height="14" rx="3" fill="#13231a"/><path d="M330 22v34" stroke="#13231a" stroke-dasharray="4 4"/><text x="352" y="21">Phone on tripod</text>
-<circle cx="330" cy="150" r="11" fill="#9db3a3"/><text x="350" y="155">You</text>
-<path d="M424 91h146" stroke="#9db3a3" stroke-width="2" stroke-dasharray="6 5"/><text x="484" y="82">Club comes in</text>
-<text x="0" y="14" font-weight="600">From above (right-handed)</text></svg>
-<div class="two"><section class="box"><h2>3. Play on the phone</h2><ol>
-<li>Tap <b>Play on this phone</b> and allow the camera.</li>
-<li>Set <b>Camera position</b> to <b>Angled tripod</b>.</li>
-<li>With the mat clean, tap its four corners in the order shown, then the ball spot.</li>
-<li>Scroll up and pick your club.</li></ol></section>
-<section class="box"><h2>Or use a computer screen</h2><ol>
-<li>Open the same page on the computer and the phone.</li>
-<li>Choose <b>Use a computer screen</b> on both.</li>
-<li>Type the computer's four letters on the phone.</li>
-<li>Set the camera position and tap the corners on the phone.</li></ol></section></div>
-<section><h2>4. Swing</h2><ol>
-<li>Wait for <b>Ready</b>, then swing. The club must leave a stripe on the mat.</li>
-<li>Your shot appears on the range. For a round, tap <b>Course</b>.</li>
-<li>Brush the mat clean and wait for <b>Ready</b> before the next swing.</li></ol></section>
-<section class="box"><h2>If a shot doesn't count</h2><ul>
-<li><b>Speed unavailable:</b> add light and widen the view. On a white floor, lay a darker towel along the swing path.</li>
-<li><b>Mark not seen:</b> brush the mat clean, then tap <b>Reset mat</b>.</li>
-<li><b>Outline looks off or the phone moved:</b> tap <b>Restart calibration</b>.</li>
-<li><b>Left-handed?</b> Change <b>Golfer</b> under <b>Calibration</b>.</li></ul></section>
+<header><div><h1>GolfSim</h1><p>Swing at the mat. Watch it fly.</p></div>
+<div class="qr"><div>Scan with your iPhone<small>ginomariello.github.io/GolfSim</small></div><img src="qr.png" alt="QR code for the GolfSim page"></div></header>
+<main>
+<svg class="hole" viewBox="0 0 196 632" preserveAspectRatio="none" aria-hidden="true">
+<path d="M0 0H196V632H0Z" fill="#d9e8cf"/>
+<path d="M66 0C40 90 40 150 78 226s66 120 38 198-46 92-20 208h-0H18C-8 520 20 470 44 400S10 280 0 214 10 60 14 0Z" fill="#c3dcb5"/>
+<path d="M76 0h52c6 70-34 130-10 190s74 100 60 178-86 92-76 172 20 60 20 92H54c-6-40-24-70-20-120 6-76 78-90 72-148S42 270 34 194 78 70 76 0Z" fill="#a8cf96"/>
+<ellipse cx="98" cy="566" rx="66" ry="46" fill="#86bd78"/><ellipse cx="98" cy="566" rx="54" ry="36" fill="#6cae66"/>
+<path d="M142 92c20-10 40 2 40 20s-24 22-38 12-14-26-2-32ZM10 316c16-8 34 0 32 16s-26 20-36 10-6-22 4-26Z" fill="#eadcae"/>
+<path d="M196 424c-34-6-58 14-52 38s36 30 52 28Z" fill="#8cc0d6"/>
+<g fill="#5f9a5b"><circle cx="20" cy="46" r="13"/><circle cx="34" cy="68" r="10"/><circle cx="176" cy="200" r="14"/><circle cx="184" cy="226" r="10"/><circle cx="16" cy="438" r="12"/><circle cx="28" cy="462" r="15"/><circle cx="178" cy="26" r="11"/></g>
+<path d="M98 36Q134 92 76 164C40 230 96 290 134 344C150 400 122 420 108 452S96 500 98 516" fill="none" stroke="#d8392a" stroke-width="3.5" stroke-dasharray="1 9" stroke-linecap="round"/>
+<g fill="#1f4029"><circle cx="98" cy="36" r="23"/><circle cx="76" cy="164" r="23"/><circle cx="134" cy="344" r="23"/><circle cx="98" cy="516" r="23"/></g>
+<text x="98" y="46">1</text><text x="76" y="174">2</text><text x="134" y="354">3</text><text x="98" y="526">4</text>
+<path d="M128 572v-52" stroke="#13231a" stroke-width="2.5"/><path d="M129 520l26 9-26 9Z" fill="#d8392a"/></svg>
+<div class="steps">
+<section><h2>Get the app</h2><p>Scan the code and open the page in Safari. Tap <b>Share</b> (it may be under <b>•••</b>), then <b>Add to Home Screen</b>.</p><p>Open <b>GolfSim</b> from there and type your name. It then shows you how to play.</p></section>
+<section class="with"><div><h2>Set up the mat</h2><p>Point the mat’s long side at the target. Stand the tripod across the mat from you, with the back camera aimed down at it.</p><p>Show the whole mat and about 8 feet along the swing. Use bright, even light.</p></div>
+<svg viewBox="0 0 218 172"><rect x="64" y="58" width="104" height="54" rx="4" fill="#2f6b3d"/><circle cx="116" cy="85" r="4.5" fill="#fff"/><path d="M52 85H8m9-7-9 7 9 7" fill="none" stroke="#d8392a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="4" y="66">Target</text><path d="M210 85h-34" stroke="#7d9484" stroke-width="2.5" stroke-dasharray="5 5"/><text x="174" y="66">Club</text><rect x="103" y="4" width="26" height="15" rx="3" fill="#13231a"/><path d="M116 22v32" stroke="#13231a" stroke-width="1.8" stroke-dasharray="3 4"/><text x="137" y="17">Phone</text><circle cx="116" cy="142" r="13" fill="#7d9484"/><text x="137" y="147">You</text></svg></section>
+<section class="with"><div><h2>Line up the camera</h2><p>Tap <b>Play on this phone</b> and allow the camera. Set <b>Camera position</b> to <b>Angled tripod</b>.</p><p>With the mat clean, tap its corners in this order, then the ball spot. Check that the yellow outline fits.</p></div>
+<svg viewBox="0 0 218 136"><path d="M22 112 52 34h108l30 78Z" fill="#2f6b3d" stroke="#e0b400" stroke-width="3"/><g fill="#ffd84a" stroke="#13231a" stroke-width="1.5"><circle cx="22" cy="112" r="12"/><circle cx="52" cy="34" r="12"/><circle cx="160" cy="34" r="12"/><circle cx="190" cy="112" r="12"/><circle cx="106" cy="74" r="12"/></g><g text-anchor="middle"><text x="22" y="117">1</text><text x="52" y="39">2</text><text x="160" y="39">3</text><text x="190" y="117">4</text><text x="106" y="79">5</text></g><path d="M190 70h20m-7-6 7 6-7 6" fill="none" stroke="#d8392a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="176" y="55" >Target</text></svg></section>
+<section><h2>Swing</h2><p>Pick your club, wait for <b>Ready</b>, then swing. The club must leave a stripe on the mat. Brush it clean and wait for <b>Ready</b> again.</p><p>Warm up on the <b>Range</b>, then tap <b>Course</b>. The Short Loop is the easiest place to start.</p></section>
+</div></main>
+<footer><section><h3>Use a computer screen</h3><p>Open the same page on both and choose <b>Use a computer screen</b>. Type the computer’s four letters on the phone, then line up the camera there. You need internet.</p></section>
+<section><h3>If a shot doesn’t count</h3><dl><dt>No speed</dt><dd>Add light. On a white floor, lay a darker towel along the swing path.</dd><dt>Mark not seen</dt><dd>Brush the mat clean, then tap <b>Reset mat</b>.</dd><dt>Phone moved</dt><dd>Tap <b>Restart calibration</b>.</dd><dt>Left-handed</dt><dd>Change <b>Golfer</b> under <b>Calibration</b>.</dd></dl></section>
+<div class="safe">Keep people, pets, the tripod and the ceiling clear of a full swing. Indoors, use a foam ball or none.</div></footer></html>
