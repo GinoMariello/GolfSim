@@ -35,7 +35,7 @@ function StrikeDet(opt) {
   }, opt);
   // Calibration slider: 60 keeps the tuned thresholds, lower reacts to fainter marks.
   o.chromaThr *= (o.thr || 60) / 60; o.lumThr *= (o.thr || 60) / 60;
-  let clear = 0, lastSc = null, base = null, prevL = null, state = 'idle', tSwing = 0, quietSince = 0, markSince = 0, bestMask = null, bestN = 0, calm = 0, calmFrom = 0;
+  let clear = 0, lastSc = null, base = null, prevL = null, velvet = 0, state = 'idle', tSwing = 0, quietSince = 0, markSince = 0, bestMask = null, bestN = 0, calm = 0, calmFrom = 0;
   let lastMotion = 0, lastFrameTime = -Infinity;
   const sampleIdx = [];
   for (let k = 0; k < 96; k++) sampleIdx.push(((k * 7919) % (W * H)) | 0);       // fixed pseudo-random pixels for exposure tracking
@@ -46,11 +46,15 @@ function StrikeDet(opt) {
 
   // Stable color can persist while a moving shadow changes brightness.
   const colorAge=new Uint8Array(W*H);
+  const green = i => { const r = bc[i * 3], g = bc[i * 3 + 1]; return g - Math.max(r, 255 - r - g); };
   function setBase(px) {
     colorAge.fill(0);
     lastMotion = 0; lastFrameTime = -Infinity;
     base = new Uint8ClampedArray(px); prevL = null; bc = new Float32Array(W * H * 3);
     for (let i = 0; i < W * H; i++) { const j = i * 4, s = px[j] + px[j + 1] + px[j + 2] + 1; bc[i * 3] = px[j] * 255 / s; bc[i * 3 + 1] = px[j + 1] * 255 / s; bc[i * 3 + 2] = s / 3; }
+    const greens = [];
+    for (let y = Z.y0; y < Z.y1; y += 3) for (let x = Z.x0; x < Z.x1; x += 3) greens.push(green(y * W + x));
+    velvet = greens.length ? median(greens) : 0;
     state = 'idle'; markSince = 0; bestMask = null; bestN = 0; calm = 0; clear = 0; mc.fill(0);
   }
 
@@ -75,7 +79,9 @@ function StrikeDet(opt) {
       const dark = Math.min(lum, bc[i * 3 + 2]);                                    // colour is noise on black, such as the mat's printed lines
       if (dark > o.minLum) ch = Math.abs(px[j] * 255 / s - bc[i * 3]) + Math.abs(px[j + 1] * 255 / s - bc[i * 3 + 1]) > o.chromaThr * Math.max(1, 40 / dark);
       colorAge[i]=ch?Math.min(255,colorAge[i]+1):0;
-      if (ch && (lum < 40 ? still && colorAge[i]>=3 : still || colorAge[i]>=3)) { mask[i] = 1; colored++; }
+      // On a green mat only the green can take a mark. A ball that was hit away changes colour too.
+      if (velvet > 12 && bc[i * 3 + 2] > 60 && green(i) < velvet * 0.35) { colorAge[i] = 0; ch = false; }
+      else if (ch && (lum < 40 ? still && colorAge[i]>=3 : still || colorAge[i]>=3)) { mask[i] = 1; colored++; }
       else if (!ch && still && o.useLum && Math.abs(lum / gain - bc[i * 3 + 2]) > o.lumThr * dimmer) mask[i] = 2;
       const dx = x - o.ball.x, dy = y - o.ball.y;
       if (dx * dx + dy * dy <= rc * rc) { coreN++; if (ch || Math.abs(lum / gain - bc[i * 3 + 2]) > o.motionThr * 1.2 * dimmer) coreCh++; }
@@ -159,6 +165,9 @@ function StrikeDet(opt) {
     return null;
   }
 
-  return { setBase, push, opt: o, get state() { return state; }, get last() { return lastSc; } };
+  // The view was realigned to a mat that slid: frames from before no longer compare, the clean reference still does.
+  function realign() { prevL = null; mc.fill(0); colorAge.fill(0); markSince = quietSince = 0; bestMask = null; bestN = 0; }
+
+  return { setBase, push, realign, opt: o, get state() { return state; }, get last() { return lastSc; } };
 }
 if (typeof module !== 'undefined') module.exports = StrikeDet;

@@ -236,7 +236,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
     <details>
       <summary>Replay sharing</summary>
       <p class="muted">The computer always shows this camera during setup.</p>
-      <label class="row"><input type="checkbox" id="sharePreview"> Share live preview and impact replays while playing</label>
+      <label class="row"><input type="checkbox" id="sharePreview"> Share live preview while playing</label>
       <label class="row"><input type="checkbox" id="shareSwing"> Share full camera swing replays with the range</label>
     </details>
   </div>
@@ -404,8 +404,8 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="sim.js?v=bag1"></script>
 <script src="saves.js?v=3"></script>
 <script src="tutorial.js?v=3"></script>
-<script src="strikedet.js?v=green5"></script>
-<script src="overhead.js?v=move5"></script>
+<script src="strikedet.js?v=slide1"></script>
+<script src="overhead.js?v=slide1"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges2"></script>
 <script src="live-camera.js?v=2"></script>
@@ -523,6 +523,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   strip.width = Overhead.W; strip.height = Overhead.H;
   const stripCtx = strip.getContext('2d', {willReadFrequently:true});
   const markScale = 260;
+  let lastPose=null, slideAt=0, followAt=-Infinity;
   let plane = null, taps = null, waiting = false, lastTime = -1, frameCount = 0, startTime = 0, fps = 0;
   const scanner=!file&&onClub?ClubScan.mount(panel,video,overlay,onClub,(watching=false)=>!!plane&&!waiting&&(watching||state==='idle')&&!closed,msg=>{
     if(publish)sendReplay?.({type:'scanStatus',message:msg});
@@ -547,7 +548,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   }
   function reset(){
     if(scanner?.active)scanner.stop("Scan canceled.");
-    wide.clear();history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null;
+    wide.clear();history.clear(); base=null; det=null; state='idle'; lastMark=null; waiting=false; optical.reset(); cleanSince=null; lastPose=null; slideAt=0;
     statusEl.textContent=taps ? prompts[taps.length] : plane ? 'Ready. Select your club on the range screen and swing.' : 'Tap the ball spot on the video.';
   }
   const overheadPrompts = ['Tap the middle of the short edge behind the ball.',
@@ -730,25 +731,50 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     });
   }
 
+  // The mat slides when the club or a hand pushes it. Returns the view of the mat where it lies now, or null while it moves.
+  function matView(clean,frame,now){
+    let px=plane.render(wctx,frame,markScale);
+    // Leave the first moments of a swing to the speed tracker. The mat is still settling then anyway.
+    if(!clean || state==='swing' && Date.now()-tImpact<100 || now-followAt<(state==='swing'||lastPose?25:250))return px;
+    followAt=now;
+    const m=v=>v*markScale, pts=plane.mat;
+    const pose=Overhead.follow(clean,px,W,H,{left:W/2+m(pts.left),right:W/2+m(pts.right),top:H/2+m(pts.top),bottom:H/2+m(pts.bottom)});
+    if(!pose)return px;                                            // someone is in the way: keep the last known place
+    if(!pose.x && !pose.y && !pose.turn){lastPose=null;return px;}
+    if(!slideAt)slideAt=now;
+    const settled=lastPose && Math.hypot(pose.x-lastPose.x,pose.y-lastPose.y)<.8 && Math.abs(pose.turn-lastPose.turn)<.015;
+    lastPose=pose;
+    if(!settled)return null;
+    lastPose=null;
+    try{plane=plane.moved(pose.x/markScale,pose.y/markScale,pose.turn);}catch{return px;}
+    det?.realign();
+    if(state!=='swing')optical.reset();
+    return plane.render(wctx,frame,markScale);
+  }
+
   function step(now,frame) {
     if (!video.videoWidth || taps) return;
     if(waiting){
-      if(cleared(plane.render(wctx,frame,markScale),now)){
+      const seen=matView(waiting.clean,frame,now);
+      if(seen && cleared(seen,now)){
         reset();
         statusEl.textContent='Pad clear. Ready for the next swing.';
       }
       return;
     }
-    const px = plane ? plane.render(wctx,frame,markScale) : grab(), roi = getRoi(), thr = getThr();
+    const px = plane ? matView(base,frame,now) : grab();
+    if (!px) return;                                               // the mat is still sliding
+    const roi = getRoi(), thr = getThr();
     if (!base) { base = px.slice(); return; }
     // Strike detection lives in strikedet.js: a lasting, mark-shaped change next to the ball spot after a burst of motion.
     // Practice swings (motion, no mark) are reported and ignored; shadows and exposure changes don't count.
     if (!det || detRoi !== roi || detThr !== thr || detBall.x !== ball.x || detBall.y !== ball.y) { det = StrikeDet({ W, H, ball, roi, thr, long: plane ? Math.round(.2032 * markScale) : 0 }); det.setBase(base); detRoi = roi; detThr = thr; detBall = { x: ball.x, y: ball.y }; }
     const ev = det.push(px, now);
     if (ev) {
+      if (ev.type !== 'strike') slideAt = 0;
       if (ev.type === 'swing') { state = 'swing'; tImpact = Date.now(); statusEl.textContent = 'Swing…'; }
       else if (ev.type === 'practice') { optical.take(now); state = 'idle'; statusEl.textContent = 'Practice swing (no mark), ignored'; }
-      else if (ev.type === 'strike') { state = 'idle'; tImpact = Date.now(); read(px, ev, now); }
+      else if (ev.type === 'strike') { state = 'idle'; tImpact = Date.now(); if (slideAt) ev.since = Math.min(ev.since, slideAt); slideAt = 0; read(px, ev, now); }
     }
     // club reading pauses for 4 s after any swing, so a ball rolling away isn't mistaken for a club sole
     if (!plane && onClub && state === 'idle' && !ocrBusy && now - lastOcr > 1200 && Date.now() - tImpact > 4000) { lastOcr = now; readClub(px, roi, thr); }
@@ -780,25 +806,29 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     // A shadow can pass the shape test. Reject gross disagreement between
     // the near-impact trajectory and the stripe instead of inventing a direction.
     const disagreement=track && Math.abs(track.pathDeg-m.path);
-    const conflict = track && disagreement > 10;
+    const smudge = m.faceRel === null;                                         // nearly round: it shows where the club brushed, not which way
+    const conflict = track && disagreement > (smudge ? 25 : 10);
     const confidence=!track||conflict?'Low':track.sparse||uncertain||disagreement>5||!track.marker||track.points[2].t-track.points[0].t>40?'Moderate':'High';
     const measured = conflict ? null : track;
+    // In a dim room the club smears into nothing between frames. The hit is still real, so it counts with the golfer's usual speed.
+    const estimate = plane && !file && !measured && !ev.slow && (smudge || Math.abs(m.path) <= 45);
     if(plane){
       waiting={mask:ev.mask,clean,marked:base,time:now};
-      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
+      statusEl.textContent += !cadenceOK ? ' · Original 240 fps timing not detected. No shot counted.' : estimate ? ' · Hit counted. The club was too blurred to time, so your usual speed is used. More light helps.' : conflict ? ' · Club and mark directions disagree. Check shadows and calibration. No shot counted.' : measured ? ' · '+measured.mph.toFixed(1)+' mph optical'+(measured.sparse?' (two-frame estimate)':'') : ' · Speed unavailable. Widen the view and keep the clubhead visible before and after impact.';
       statusEl.textContent += ' Brush the pad clean to rearm.';
     }
     let clip;
-    if(plane)statusEl.textContent+=' · '+confidence+' confidence';
-    if(track){
-      clip=history.clip(track);
+    if(plane && !estimate)statusEl.textContent+=' · '+confidence+' confidence';
+    const seen=track || estimate && {impact:ev.since,points:[]};      // an estimated hit has a replay too, without the club path
+    if(seen){
+      clip=history.clip(seen);
       if(publish)playImpact(replay,clip);
     }
     const id=++replayId, shareWide=publish && $('shareSwing').checked;
-    const attach=onReading({ type: 'cam', replayId:id, sparse:!!measured?.sparse, confidence:plane?confidence:null, conflict:!!conflict, clip:!publish||shareWide||$('sharePreview').checked?clip:undefined, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
-    if(track){
-      const save=publish?rememberPhone(clip,($('liveClub').textContent||'Camera')+' · '+confidence+' confidence'):attach;
-      wide.trigger(track.impact,frames=>{
+    const attach=onReading({ type: 'cam', replayId:id, sparse:!!measured?.sparse, confidence:plane?confidence:null, conflict:!!conflict, clip:clip?.length?clip:undefined, estimate:!!estimate, t: tImpact, angled:!!plane?.angled, recording:!!file, overhead:!!plane, speedMph:measured?.mph, mark: { path: smudge && measured ? measured.pathDeg : smudge && estimate ? 0 : m.path, faceRel: m.faceRel, along: m.along / roi, lat: m.lat / roi } });
+    if(seen){
+      const save=publish?rememberPhone(clip,($('liveClub').textContent||'Camera')+' · '+(estimate?'Estimated speed':confidence+' confidence')):attach;
+      wide.trigger(seen.impact,frames=>{
         if(typeof save==='function')save(frames);
         if(shareWide && $('shareSwing').checked)sendReplay?.({type:'swingReplay',id,frames});
       });
@@ -1073,7 +1103,7 @@ function onReading(r) {
     $('impactReplay').hidden=true;
     if(r.clip){
       const who=mode==='course'?golfers[activePlayer].name+' · Hole '+(round.i+1):'Range';
-      const speed=Number.isFinite(r.speedMph)?Math.round(r.speedMph)+' mph':'Unscored';
+      const speed=Number.isFinite(r.speedMph)?Math.round(r.speedMph)+' mph':r.estimate?'Estimated speed':'Unscored';
       attach=rememberSwing(r.clip,[who,$('club').value,speed].join(' · '));
       if(attach){$('reviewHelp').hidden=true;$('reviewButton').removeAttribute('aria-expanded');}
       playImpact($('impactReplay'),r.clip);delete r.clip;
@@ -1082,7 +1112,7 @@ function onReading(r) {
   }
   const sensor=[...devices.values()].includes('sensor')||!!pending?.swings.length;
   // A mark without a camera speed can still count if the swing sensor supplies one.
-  if(r.overhead && r.confidence==='Low' && (r.conflict||r.recording||!sensor)){
+  if(r.overhead && r.confidence==='Low' && (r.conflict||r.recording||!sensor) && !(r.estimate && r.mark)){
     if(pending && !pending.cams.length){clearTimeout(pending.timer);pending=null;}
     $('shotSource').textContent=r.conflict?'Low confidence · Club and mark disagree. Check shadows. No shot counted.':'Low confidence · Check timing and club visibility. No shot counted.';
     for(const el of $('board').querySelectorAll('b'))el.textContent='–';
@@ -1107,7 +1137,8 @@ function finishShot() {
   const peak = num(p.swings[0]?.peak);
   const speeds = p.cams.filter(r=>r.overhead && r.mark && Number.isFinite(r.speedMph) && r.speedMph>=3 && r.speedMph<=140).map(r=>r.speedMph);
   const optical = speeds.length ? speeds.reduce((a,b)=>a+b,0)/speeds.length : null;
-  if(!optical && !peak && p.cams.some(r=>r.overhead)){
+  const estimate = !optical && !peak && p.cams.some(r=>r.overhead && r.estimate && r.mark);
+  if(!optical && !peak && !estimate && p.cams.some(r=>r.overhead)){
     $('shotSource').textContent=p.cams.some(r=>r.recording)
       ? 'Recording unreadable. Check 240 fps timing and clubhead visibility. No shot counted.'
       : 'Mark detected, speed unavailable. No shot counted. Add light, widen the view, or try pink tape on the clubhead.';
@@ -1131,7 +1162,7 @@ function finishShot() {
   $('shotSource').textContent = [
     ...(optical&&p.cams.some(r=>r.sparse)?['Two-frame estimate']:[]),
     ...(optical?[p.cams.some(r=>r.confidence==='Moderate')?'Moderate confidence':'High confidence']:[]),
-    optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : 'Speed from club average × your %',
+    optical && p.cams.some(r=>r.angled) ? 'Angled tripod estimate · Regulation-ball flight modeled' : optical && p.cams.some(r=>r.recording) ? 'Recorded overhead estimate · Regulation-ball flight modeled' : optical ? 'Overhead speed estimate · Regulation-ball flight modeled' : peak ? 'Speed from swing sensor' : estimate ? 'Hit counted · Club too blurred to time, so this uses your usual '+club+' speed · More light helps' : 'Speed from club average × your %',
     marks.length ? `mark read by ${marks.length} camera${marks.length > 1 ? 's' : ''}` : 'no mat mark (straight shot)',
   ].join(' · ');
   showNumbers();
