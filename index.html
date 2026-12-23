@@ -98,6 +98,11 @@ body.expanded { overflow:hidden; }
 .camwrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 8px; overflow: hidden; max-width: 100%; }
 .camwrap video, .camwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .camwrap canvas { cursor: crosshair; }
+dialog.camview { width: min(960px, 96vw); max-width: none; }
+.camview .status { font-size: 19px; color: var(--chalk); }
+.camview img { display: block; width: min(100%, calc(62vh * var(--ar, 1.78))); margin: 8px auto; border-radius: 8px; }
+.camview img.taps { cursor: crosshair; }
+.camview img[hidden] { display: none; }
 details summary { cursor: pointer; color: var(--muted); }
 label.knob { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; }
 label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer); }
@@ -227,7 +232,8 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
     <button class="primary" id="joinCam">Connect live camera</button>
     <details>
       <summary>Replay sharing</summary>
-      <label class="row"><input type="checkbox" id="sharePreview"> Share live preview and impact replays with the range</label>
+      <p class="muted">The computer always shows this camera during setup.</p>
+      <label class="row"><input type="checkbox" id="sharePreview"> Share live preview and impact replays while playing</label>
       <label class="row"><input type="checkbox" id="shareSwing"> Share full camera swing replays with the range</label>
     </details>
   </div>
@@ -339,7 +345,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
       <div class="row" style="justify-content:space-between">
         <span class="muted">Range code</span><span class="code" id="code">····</span>
       </div>
-      <p id="wifiHelp" class="muted" hidden>Open this same page on your phone, tap Use a computer screen, and type this code.</p>
+      <p id="wifiHelp" class="muted" hidden>Open this same page on your phone, tap Use a computer screen, and type this code. The phone's camera view then opens here so you can line up the mat.</p>
       <div id="liveFeeds"></div>
       <ul class="devices" id="devices"><li>This screen</li></ul>
     </div>
@@ -367,12 +373,12 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <!-- EXTRA CAMERA -->
 <section id="camView" class="solo" hidden>
   <div class="row"><h1>Live mat camera</h1><button id="endLive">Disconnect</button></div>
+  <p class="status" id="camLink" aria-live="polite"></p>
   <button id="phoneReview" hidden>↻ Swing replay</button>
   <p id="liveClub" class="status"></p>
   <div class="camwrap"><video id="camVideo" playsinline muted></video><canvas id="camOverlay"></canvas></div>
   <div class="row"><button id="camBase">Reset mat</button><span class="status" id="camStatus">Tap the ball spot on the video</span></div>
   <label class="knob">Target direction on video <output id="oTarget2">0°</output><input type="range" id="kTarget2" min="-180" max="180" value="0"></label>
-  <p class="status" id="camLink"></p>
 </section>
 
 <!-- SWING SENSOR -->
@@ -568,16 +574,20 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   calibrate.click();
   overlay.addEventListener('click', e => {
     const r = overlay.getBoundingClientRect();
+    tap((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+  });
+  // u, v: 0 to 1 across and down the picture
+  function tap(u,v) {
     if (taps) {
       if (!video.videoWidth) return;
       if(found){
-        const x=(e.clientX-r.left)*video.videoWidth/r.width,y=(e.clientY-r.top)*video.videoHeight/r.height;
+        const x=u*video.videoWidth,y=v*video.videoHeight;
         const dist=found.map((p,i)=>Math.hypot((p.x+found[(i+1)%4].x)/2-x,(p.y+found[(i+1)%4].y)/2-y));
         const edge=dist.indexOf(Math.min(...dist));
         taps=found.slice(edge).concat(found.slice(0,edge));found=null;
         statusEl.textContent=prompts[4];draw();return;
       }
-      taps.push({x:(e.clientX-r.left)*video.videoWidth/r.width,y:(e.clientY-r.top)*video.videoHeight/r.height});
+      taps.push({x:u*video.videoWidth,y:v*video.videoHeight});
       if(taps.length<prompts.length){ statusEl.textContent=prompts[taps.length]; draw(); return; }
       try {
         if(position.value==='angled'){
@@ -591,11 +601,19 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       return;
     }
     if(plane) return;
-    ball = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+    ball = { x: u * W, y: v * H };
     base = null; det = null; statusEl.textContent = 'Ball spot set. Clear the mat, then swing.';
-  });
+  }
+  // The computer's camera view works the same controls as this screen.
+  function remote(m){
+    if(closed) return;
+    if(['overhead','angled'].includes(m.position)){position.value=m.position;calibrate.click();}
+    else if(m.restart) calibrate.click();
+    else if(m.find) auto.onclick();
+    else if(taps && [m.u,m.v].every(n=>Number.isFinite(n)&&n>=0&&n<=1)) tap(m.u,m.v);
+  }
 
-  let stopFrames, wake, closed=false, stream;
+  let stopFrames, wake, closed=false, stream, opened;
   async function keepAwake(){
     if(closed || wake || !navigator.wakeLock || document.hidden) return;
     try {
@@ -627,7 +645,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     };
     video.onerror=()=>{statusEl.textContent='Cannot decode this file. Try an original compatible MOV or MP4.';};
     fileURL=URL.createObjectURL(file);video.src=fileURL;video.preload='auto';video.load();
-  } else Promise.resolve().then(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', frameRate: { ideal: 240 }, width: { ideal: 1280 } }, audio: false }))
+  } else opened=Promise.resolve().then(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', frameRate: { ideal: 240 }, width: { ideal: 1280 } }, audio: false }))
     .then(s => {
       stream=s;
       if(closed){close();return;}
@@ -671,7 +689,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
         info.textContent=file ? fps+' frames per video second · '+now.toFixed(0)+' ms' : fps+' fps processed · '+(mode==='capture'?'Direct capture':'Preview frames')+
           (fps<55?' · Fast swings may be missed.':'')+(wake?'':' · Keep screen awake.');
       }
-      if(now-lastReport>=(file?250:500)){
+      if(now-lastReport>=(file?250:publish&&taps?200:500)){
         guide.textContent=setupCheck(video,plane,fps)+(plane?.angled?(uncertain?' · Manual corners only. Check the outline or retap in better light.':' · Aligned to mat edges'):'');
         if(!publish)lastReport=now;
       }
@@ -700,9 +718,9 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
         step(now,frame);
       }
       if(now-lastDraw>=33){lastDraw=now;draw();}
-      if(publish && now-lastReport>=(file?250:500)){
+      if(publish && now-lastReport>=(file?250:publish&&taps?200:500)){
         lastReport=now;
-        publish({fps,state:taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!fps?'Checking frame rate':!file && fps<55?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'});
+        publish({fps,setup:!!taps,position:position.value,help:statusEl.textContent,check:guide.textContent,state:taps?'Calibrating':waiting?'Brush the mat clean':state==='swing'?'Checking contact':plane?(!fps?'Checking frame rate':!file && fps<55?'Low frame rate · Fast swings may be missed':'Ready'):'Standard camera'});
       }
     },()=>{
       close();statusEl.textContent='Camera stopped. Reload to reconnect.';
@@ -829,7 +847,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (lastMark) { ctx.fillStyle = '#ff4b3a'; ctx.beginPath(); ctx.arc(lastMark.cx * sx, lastMark.cy * sy, 5, 0, 7); ctx.fill(); }
   }
 
-  return { reset, close,scan:scanner?.scan };
+  return { reset, close, remote, opened, scan:scanner?.scan };
 }
 
 // ---------- swing sensor: forearm rotation speed ----------
@@ -917,30 +935,40 @@ function suggestClub(club,method) {
 function openRoom(code) {
   if (!window.Peer) { $('code').textContent = 'n/a'; $('shotSource').textContent = 'Linking unavailable offline. Single-device mode only.'; return; }
   const peer = new Peer(PREFIX + code);
+  const stuck = setTimeout(() => { peer.destroy(); openRoom(code); }, 20000);   // the pairing server sometimes never answers
   peer.on('disconnected',()=>{
     const retry=()=>{if(!peer.destroyed && peer.disconnected){try{peer.reconnect();}catch{}setTimeout(retry,3000);}};
     setTimeout(retry,1500);
   });
-  peer.on('open', () => { $('code').textContent = code; });
-  peer.on('error', e => { if (e.type === 'unavailable-id') { peer.destroy(); openRoom(makeCode()); } });
+  peer.on('open', () => { clearTimeout(stuck); $('code').textContent = code; });
+  peer.on('error', e => { if (e.type === 'unavailable-id') { clearTimeout(stuck); peer.destroy(); openRoom(makeCode()); } });
   peer.on('connection', conn => {
     links.add(conn);
-    let feed, stale, replayTarget;
+    let feed, stale, replayTarget, view, asked=false;
+    const watch=()=>{if(conn.open)conn.send({type:'watch',on:!!view});};
+    function openView(){
+      if(view)return;
+      view=cameraView(m=>{if(conn.open)conn.send({type:'mat',...m});},()=>{view=null;watch();});
+      watch();
+    }
     function updateFeed(msg){
       if(devices.get(conn.peer)!=='camera') return;
       if(!feed){
         feed=document.createElement('div');
-        feed.innerHTML='<b></b><img hidden alt="Live mat preview" style="width:100%;border-radius:8px">';
+        feed.innerHTML='<b></b> <button>Camera view</button><img hidden alt="Live mat preview" style="width:100%;border-radius:8px">';
+        feed.children[1].onclick=openView;
         $('liveFeeds').append(feed);
       }
       const label=feed.firstChild, image=feed.lastChild;
       label.textContent=String(msg.state).slice(0,60)+' · '+(Number.isFinite(msg.fps)?msg.fps:0)+' fps';
       image.hidden=true;
-      if(typeof msg.preview==='string' && msg.preview.startsWith('data:image/jpeg;base64,') && msg.preview.length<100000){
-        image.src=msg.preview; image.hidden=false;
-      }
+      const picture=typeof msg.preview==='string' && msg.preview.startsWith('data:image/jpeg;base64,') && msg.preview.length<600000 ? msg.preview : '';
+      if(picture){image.src=picture; image.hidden=false;}
+      if(msg.setup && !asked) openView();
+      asked=!!msg.setup;
+      view?.show(msg,picture);
       clearTimeout(stale);
-      stale=setTimeout(()=>{label.textContent='Camera paused · check phone'; image.hidden=true;},4000);
+      stale=setTimeout(()=>{label.textContent='Camera paused · check phone'; image.hidden=true; view?.show({help:'Camera paused. Check the phone.'});},4000);
     }
     conn.on('data', msg => {
       if(msg.type==='ping'){conn.send({type:'pong'});return;}
@@ -958,8 +986,38 @@ function openRoom(code) {
         if(typeof attach==='function')replayTarget={id:msg.replayId,attach};
       }
     });
-    conn.on('close', () => { clearTimeout(stale); feed?.remove(); links.delete(conn); devices.delete(conn.peer); listDevices(); });
+    conn.on('close', () => { clearTimeout(stale); view?.close(); feed?.remove(); links.delete(conn); devices.delete(conn.peer); listDevices(); });
   });
+}
+
+// The phone's picture, large, on the computer. During setup, clicks on it are the taps on the mat.
+function cameraView(send, closed) {
+  const d = make('dialog', { className: 'sheet camview' }); d.setAttribute('aria-labelledby', 'camTitle'); d.onclose = () => { d.remove(); closed(); };
+  const help = make('p', { className: 'status', textContent: 'Waiting for the picture' }), check = make('p', { className: 'muted' });
+  help.setAttribute('aria-live', 'polite');
+  const img = make('img', { alt: 'Live view from the phone camera', hidden: true });
+  const place = make('select', { onchange: () => send({ position: place.value }) }, new Option('Straight overhead', 'overhead'), new Option('Angled tripod · four corners', 'angled'));
+  const find = make('button', { textContent: 'Find green mat', hidden: true, onclick: () => send({ find: true }) });
+  const done = make('button', { textContent: 'Close', onclick: () => d.close() });
+  let setup = false;
+  img.onload = () => img.style.setProperty('--ar', img.naturalWidth / img.naturalHeight);
+  img.onclick = e => {
+    if (!setup) return;
+    const r = img.getBoundingClientRect();
+    send({ u: (e.clientX - r.left) / r.width, v: (e.clientY - r.top) / r.height });
+  };
+  d.append(make('div', { className: 'head' }, make('h2', { id: 'camTitle', textContent: 'Phone camera' }), done), help, img, check,
+    make('div', { className: 'row' }, make('label', {}, 'Camera position ', place), find, make('button', { textContent: 'Restart setup', onclick: () => send({ restart: true }) })));
+  document.body.append(d); d.showModal();
+  return { close: () => d.close(), show(msg, picture) {
+    setup = !!msg.setup;
+    help.textContent = String(msg.help || msg.state || '').slice(0, 200); check.textContent = String(msg.check || '').slice(0, 200);
+    if (picture) { img.src = picture; img.hidden = false; }
+    img.classList.toggle('taps', setup);
+    if (msg.position && document.activeElement !== place) place.value = msg.position;
+    find.hidden = !setup || msg.position !== 'angled';
+    const ready = !setup && !!msg.position; done.textContent = ready ? 'Done' : 'Close'; done.classList.toggle('primary', ready);
+  } };
 }
 
 function listDevices() {
@@ -1575,18 +1633,20 @@ function join(code, role, statusEl, ready) {
     clearInterval(heartbeat);clearTimeout(deadline);
     const old=peer;peer=conn=null;old?.destroy();
   }
-  function reconnect(){
+  function reconnect(missing){
     if(ended||retry)return;
-    statusEl.textContent='Reconnecting to '+code+' · Pause swings until linked. Reload to change code.';
+    statusEl.textContent=missing ? 'No computer found with code '+code+'. Keep GolfSim open there and check the code. Trying again. Reload to change code.'
+      : attempt>1 ? 'Still connecting to '+code+'. Put both devices on the same Wi-Fi and turn off any VPN or iCloud Private Relay.'
+      : 'Reconnecting to '+code+' · Pause swings until linked. Reload to change code.';
     retry=setTimeout(connect,Math.min(12000,1000*2**Math.min(attempt++,4)));
     dispose();
   }
   function connect(){
     retry=null;if(ended)return;
     const current=peer=new Peer();
-    deadline=setTimeout(reconnect,12000);
+    deadline=setTimeout(()=>reconnect(),12000);
     const lost=()=>{if(current===peer)reconnect();};
-    current.on('error',lost);current.on('disconnected',lost);current.on('close',lost);
+    current.on('error',e=>{if(current===peer)reconnect(e?.type==='peer-unavailable');});current.on('disconnected',lost);current.on('close',lost);
     current.on('open',()=>{
       if(current!==peer)return;
       const channel=conn=current.connect(PREFIX+code,{reliable:true});
@@ -1608,7 +1668,12 @@ function join(code, role, statusEl, ready) {
       });
     });
   }
-  connect();
+  // The camera opens first. Safari hides the phone's local network address until the camera is allowed,
+  // and without that address the two devices often cannot reach each other.
+  if(role==='camera'){
+    started=true;statusEl.textContent='Allow the camera to connect to '+code+'.';
+    Promise.resolve(ready(msg=>{if(conn?.open)conn.send(msg);},link)).then(()=>{if(!ended){statusEl.textContent='Connecting to '+code+'…';connect();}});
+  } else connect();
   return true;
 }
 
@@ -1881,10 +1946,13 @@ $('joinCam').onclick = () => {
   const t = $('kTarget2'); t.oninput = () => { $('oTarget2').textContent = t.value + '°'; };
   if (join($('codeCam').value, 'camera', $('camLink'), (send,conn) => {
     const video=$('camVideo'), preview=document.createElement('canvas');
+    let watching=false;
     const publish = status => {
       if(!conn.open || conn.bufferSize>0) return;
-      if($('sharePreview').checked && video.videoWidth && status.fps){
-        preview.width=320; preview.height=Math.round(320*video.videoHeight/video.videoWidth);
+      const large=status.setup||watching;      // setup is done from the computer's picture; play only sends the small one if asked
+      if((large||$('sharePreview').checked) && video.videoWidth && (status.fps||status.setup)){
+        const k=(large?800:320)/Math.max(video.videoWidth,video.videoHeight);
+        preview.width=Math.round(k*video.videoWidth); preview.height=Math.round(k*video.videoHeight);
         const ctx=preview.getContext('2d');
         ctx.drawImage(video,0,0,preview.width,preview.height);
         ctx.drawImage($('camOverlay'),0,0,preview.width,preview.height);
@@ -1894,10 +1962,11 @@ $('joinCam').onclick = () => {
     };
     const cam = matCam(video, $('camOverlay'), $('camStatus'), () => +t.value, () => 35, () => thr,
       reading => {if(conn.open) send(reading);}, (club,method) => send({ type: 'clubSuggest', club,method }), publish, send);
-    conn.on('data',m=>{if(m.type==='thr'&&m.value>=20&&m.value<=150)thr=+m.value;if(m.type==='scanClub')cam.scan?.();if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
+    conn.on('data',m=>{if(m.type==='thr'&&m.value>=20&&m.value<=150)thr=+m.value;if(m.type==='scanClub')cam.scan?.();if(m.type==='watch')watching=!!m.on;if(m.type==='mat')cam.remote(m);if(m.type==='club') $('liveClub').textContent='Selected club · '+m.club;});
     // Keep calibration and camera capture alive across data-channel retries.
     $('endLive').onclick=()=>{cam.close();conn.close();location.reload();};
     $('camBase').onclick = cam.reset;
+    return cam.opened;
   })) $('camView').hidden = false;
 };
 $('joinSensor').onclick = () => {
