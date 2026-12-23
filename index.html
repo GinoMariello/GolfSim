@@ -327,8 +327,8 @@ label.knob input { grid-column: 1 / -1; width: 100%; accent-color: var(--tracer)
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="sim.js?v=bag1"></script>
-<script src="strikedet.js?v=thr1"></script>
-<script src="overhead.js?v=track3"></script>
+<script src="strikedet.js?v=green5"></script>
+<script src="overhead.js?v=move5"></script>
 <script src="swing-review.js?v=1"></script>
 <script src="camera-tools.js?v=edges2"></script>
 <script src="live-camera.js"></script>
@@ -381,7 +381,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   panel.innerHTML = `<label>Camera position · 16 × 12 in
       <select aria-label="Camera position"><option value="overhead">Straight overhead</option><option value="angled">Angled tripod · four corners</option></select>
     </label>
-    <p class="muted">Keep the entire stand clear of your swing. Aim the long side toward the target. Show all four corners and about 8 feet along the swing. Use bright light and a small hot-pink tape strip on top of the clubhead.</p>
+    <p class="muted">Keep the entire stand clear of your swing. Aim the long side toward the target. Show all four corners and about 8 feet along the swing. Use bright, even light.</p>
     <p class="muted" hidden>Place the tripod across from you and aim down at the mat. Tap both corners of the rear short edge, then follow the perimeter to the target end. Check that the arrow points toward the target.</p>
     <div class="row"><button class="primary">Calibrate mat</button><button hidden>Use standard camera</button></div>
     <p class="status" aria-live="polite"></p>`;
@@ -642,7 +642,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if (!base) { base = px.slice(); return; }
     // Strike detection lives in strikedet.js: a lasting, mark-shaped change next to the ball spot after a burst of motion.
     // Practice swings (motion, no mark) are reported and ignored; shadows and exposure changes don't count.
-    if (!det || detRoi !== roi || detThr !== thr || detBall.x !== ball.x || detBall.y !== ball.y) { det = StrikeDet({ W, H, ball, roi, thr }); det.setBase(base); detRoi = roi; detThr = thr; detBall = { x: ball.x, y: ball.y }; }
+    if (!det || detRoi !== roi || detThr !== thr || detBall.x !== ball.x || detBall.y !== ball.y) { det = StrikeDet({ W, H, ball, roi, thr, long: plane ? Math.round(.2032 * markScale) : 0 }); det.setBase(base); detRoi = roi; detThr = thr; detBall = { x: ball.x, y: ball.y }; }
     const ev = det.push(px, now);
     if (ev) {
       if (ev.type === 'swing') { state = 'swing'; tImpact = Date.now(); statusEl.textContent = 'Swing…'; }
@@ -675,7 +675,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     // Count actual media timestamps around the strike, independent of playback rate.
     const cadenceOK=!file || (recentIntervals.length>=20 &&
       recentIntervals.filter(dt=>dt>=3.7 && dt<=4.7).length>=recentIntervals.length*0.6);
-    const track = plane && cadenceOK ? optical.take(now,m.path) : null;
+    const track = plane && cadenceOK ? optical.take(now,m.path,ev.since) : null;
     // A shadow can pass the shape test. Reject gross disagreement between
     // the near-impact trajectory and the stripe instead of inventing a direction.
     const disagreement=track && Math.abs(track.pathDeg-m.path);
@@ -937,7 +937,7 @@ function finishShot() {
   if(!optical && !peak && p.cams.some(r=>r.overhead)){
     $('shotSource').textContent=p.cams.some(r=>r.recording)
       ? 'Recording unreadable. Check 240 fps timing and clubhead visibility. No shot counted.'
-      : 'Mark detected, speed unavailable. No shot counted. Widen the view or add pink tape.';
+      : 'Mark detected, speed unavailable. No shot counted. Add light, widen the view, or try pink tape on the clubhead.';
     for(const el of $('board').querySelectorAll('b')) el.textContent='–';
     $('vPath').textContent=avg('path').toFixed(1)+'°';
     return;

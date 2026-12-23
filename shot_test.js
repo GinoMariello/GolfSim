@@ -20,6 +20,23 @@
     };
     const table=[undefined,20,60,150].map(thr=>[thr,strikes(thr,8),strikes(thr,18)].join());
     check(table.join(' ')===',false,true 20,true,true 60,false,true 150,false,false','sensitivity '+table.join(' '));
+    // Velvet that only shifts from light to dark green, in bright, average and dim rooms.
+    for(const light of [1,.7,.45])for(const drop of [0,.1,.3]){
+      const velvet=on=>{const f=frame(0);for(let i=0;i<W*H;i++){
+        const mark=on&&Math.abs(i%W-80)<18&&Math.abs((i/W|0)-60)<7,k=light*(mark?1-drop:1);
+        f[i*4]=112*k;f[i*4+1]=165*k;f[i*4+2]=92*k;}return f;};
+      const d=StrikeDet({W,H,ball:{x:80,y:60},roi:35});d.setBase(velvet(false));
+      let hit=false;for(let t=0;t<3000;t+=33)hit=d.push(velvet(t>=300),t)?.type==='strike'||hit;
+      check(hit===(drop===.3),'green velvet light '+light+' drop '+drop);
+    }
+    // A mark ahead of the ball that runs to the end of the mat, with no club seen between frames.
+    // A white ball, a grey club or a black shoe left in the same place must not count.
+    for(const [name,color,want] of [['mark',[8,143,9],true],['ball',[244,244,240],false],['club',[150,150,155],false],['shoe',[25,25,27],false]]){
+      const pad=on=>{const f=frame(0);for(let i=0;i<W*H;i++){const c=on&&i%W>100&&i%W<128&&Math.abs((i/W|0)-60)<7?color:[103,195,110];f.set(c,i*4);}return f;};
+      const d=StrikeDet({W,H,ball:{x:80,y:60},roi:35,long:53});d.setBase(pad(false));
+      let hit=false;for(let t=0;t<3000;t+=33)hit=d.push(pad(t>=300),t)?.type==='strike'||hit;
+      check(hit===want,'end of mat '+name);
+    }
     console.log('Strike sensitivity OK');
     return;
   }

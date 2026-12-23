@@ -13,7 +13,7 @@ Aim a phone at a velvet swing-path mat from a tripod or straight overhead. The c
 1. Secure the phone straight down, clear of the entire swing. Use the 16 × 12 inch velvet surface with the long axis pointing at the target. Light the pad evenly. Frame roughly 8 feet along the swing, including the approach and follow-through.
 2. Choose **Play on this phone**. For a separate display, choose **Use a computer screen** on both devices, then type the computer's code on the phone. Allow camera access over HTTPS or localhost.
 3. With the pad clean and club out of view, tap the midpoints of the two 12-inch ends, rear first and target second. Tap the intended ball spot. Confirm the outline matches the mat. Recalibrate if the phone moves. Select the club on the range screen.
-4. Swing through the velvet. A compact dark head can work against a lighter background. For better contrast try a roughly 1-inch square of hot-pink tape on top of the head away from the striking face. Brush away the stripe and wait for the ready message. Use Reset mat on a clean pad if lighting changes.
+4. Swing through the velvet. No tape is needed: the tracker follows dark heads and bare steel ones. Any floor should work. Steel over white or very pale floors is read least often. If speeds are missed there, add light, lay a darker towel along the swing path, or a 1-inch square of hot-pink tape on top of the head away from the striking face. Brush away the stripe and wait for the ready message. Use Reset mat on a clean pad if lighting changes.
 5. Foam balls are optional. Set the spot on the empty pad before placing a ball. Contact must leave a stripe. Ball speed, launch, spin, carry and roll are model estimates for a regular golf ball. The camera cannot distinguish a clean ball strike from a brush of the mat or measure actual foam-ball flight.
 
 The experimental tracker prefers three forward-moving clubhead positions crossing the ball line with video timestamps. At sparse cadence it can accept two consecutive observations on opposite sides of the ball if the independent mat stripe agrees within six degrees. These estimates are labeled moderate confidence. It estimates planar speed around impact. Camera tilt, head height, blur and low frame rates can introduce error. The app requests up to 240 fps and displays delivered fps. A 30 fps stream often misses fast swings. A mark without a usable track leaves distance blank and does not count as a stroke unless an optional sensor supplies speed. Standard camera mode retains the earlier club-average fallback. Run `node overhead_test.js` for synthetic optical checks. Physical phone and mat accuracy is unverified.
@@ -104,6 +104,8 @@ python3 -m http.server 8766
 # open http://localhost:8766/index.html
 node check.js   # physics, 120 scoring rounds, putting and club-reading checks
 node wind_test.js   # wind and air-density checks
+node floor_test.js    # untaped steel over ten floors at 60 fps, judged by the worst one
+node silver_test.js   # untaped steel clubheads: reflections, shaft, blur, ball, shadow and floor color
 node shot_test.js   # strike sensitivity (evaluate it in a fresh browser tab with the app loaded to check shot handling)
 ```
 
@@ -206,7 +208,7 @@ flight inputs. Missing lateral magnitudes are left blank.
 
 Open Course, select 3D, then select Fullscreen or press F. Escape returns to the regular layout. Club selection, aim, putting and hole advancement stay available in the expanded view.
 
-Serve this folder locally with `python3 -m http.server 8771 --bind 127.0.0.1` and open http://127.0.0.1:8771/tripod_test.html in Chrome. Keep the tab active. The harness feeds synthetic frames and timestamps through the camera workflow. The expected speed and direction are used only for rendering and scoring. Inspect the summary or use `window.results` for individual trials. A mark without a speed is an unscored reading.
+Serve this folder locally with `python3 -m http.server 8771 --bind 127.0.0.1` and open http://127.0.0.1:8771/tripod_test.html in Chrome. Add `?modes=clean,silver` to run only some conditions. The harness feeds synthetic frames and timestamps through the camera workflow. The expected speed and direction are used only for rendering and scoring. Inspect the summary or use `window.results` for individual trials. A mark without a speed is an unscored reading.
 
 The frame rates are simulated input rates. These tests do not establish actual iPhone capture throughput, real mat contrast, Wi-Fi reliability, or carry accuracy. Use bright, even lighting, check the paired frame rate and tap the four corners precisely.
 
