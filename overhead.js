@@ -98,7 +98,11 @@ const Overhead = (() => {
       const j=i*4, r=px[j],g=px[j+1],b=px[j+2];
       if(px[j+3]<250) continue;
       if(r>120 && r>1.6*g && b>1.3*g && b>65) blobs[0].push(i);
-      else if(g<65 && Math.max(r,b)<85 && base[j+1]-g>35) blobs[1].push(i);
+      else if(g<65 && Math.max(r,b)<85 && base[j+1]-g>Math.max(15,Math.min(35,.5*base[j+1]))){
+        // A dark stripe or shadow on a green mat stays green. A clubhead does not.
+        const green=base[j+1]-Math.max(base[j],base[j+2]);
+        if(green<20 || g-Math.max(r,b)<.5*green*g/base[j+1]) blobs[1].push(i);
+      }
     }
     for(let kind=0;kind<2;kind++){
       const indices=blobs[kind], n=indices.length;
@@ -115,13 +119,146 @@ const Overhead = (() => {
     return null;
   }
 
+  // Bare steel: reflections run from near black to white over a floor nobody chose, so no colour rule works.
+  // Keep every compact patch that differs from a live background, then let take() pick the ones that move
+  // like a clubhead through the ball. A resting ball, shoes and the new stripe fade into the background.
+  const mask=new Uint8Array(W*H), core=new Uint8Array(W*H), stack=new Int32Array(W*H), rows=new Uint16Array(H), shade=new Float32Array(W*H);
+  const padX=.2032*scale, padY=.1524*scale;
+  function locateSteel(px,bg){
+    // Exposure flicker and grain, measured on a sparse grid the club can only partly cover.
+    const ratios=[], noise=[];
+    for(let i=37;i<W*H;i+=211){const j=i*4, B=bg[j]+bg[j+1]+bg[j+2];if(px[j+3]>=250 && B>60)ratios.push((px[j]+px[j+1]+px[j+2])/B);}
+    ratios.sort((a,b)=>a-b);
+    const gain=ratios.length>20?ratios[ratios.length>>1]:1;
+    for(let i=37;i<W*H;i+=211){const j=i*4;if(px[j+3]>=250)noise.push(Math.abs(px[j+1]-bg[j+1]*gain));}
+    noise.sort((a,b)=>a-b);
+    const T=Math.max(13,Math.min(32,6*(noise[noise.length>>1]||0)));
+    const far=(j,k)=>Math.max(Math.abs(px[j]-bg[k]*gain),Math.abs(px[j+1]-bg[k+1]*gain),Math.abs(px[j+2]-bg[k+2]*gain));
+    mask.fill(0);core.fill(0);
+    let count=0;
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+      const i=y*W+x,j=i*4;
+      if(px[j+3]<250 || far(j,j)<T)continue;
+      const r=px[j],g=px[j+1],b=px[j+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b);
+      if(hi-lo>.3*hi+6 && Math.abs(x-W/2)<padX+2 && Math.abs(y-H/2)<padY+2)continue;   // velvet, light or brushed
+      if(hi-lo>.6*hi+6)continue;
+      // A shaking tripod moves edges by a pixel: any neighbour explaining the colour means nothing is there.
+      if(far(j,j-4)<T||far(j,j+4)<T||far(j,j-W*4)<T||far(j,j+W*4)<T)continue;
+      // 1 = could be a shadow (same colour, darker), 2 = cannot be.
+      const R=bg[j]*gain,G=bg[j+1]*gain,B=bg[j+2]*gain,k=(r+g+b)/(R+G+B+1);
+      mask[i]=k<.95 && k>.45 && Math.max(Math.abs(r-R*k),Math.abs(g-G*k),Math.abs(b-B*k))<9 ? 1 : 2;
+      shade[i]=k;count++;
+    }
+    const found=[];
+    if(count<30 || count>9000)return found;
+    // Close pinholes where a reflection matches the floor, then erode so a thin shaft lets go of the head.
+    for(let i=W+1;i<W*H-W-1;i++)if(!mask[i] && (mask[i-1]&&mask[i+1] || mask[i-W]&&mask[i+W])){mask[i]=3;shade[i]=1;}
+    for(let i=W+1;i<W*H-W-1;i++)core[i]=mask[i]&&mask[i-1]&&mask[i+1]&&mask[i-W]&&mask[i+W]?1:0;
+    for(let start=0;start<W*H;start++)if(core[start]){
+      let end=1;
+      stack[0]=start;core[start]=0;rows.fill(0);
+      for(let k=0;k<end;k++){
+        const i=stack[k];rows[i/W|0]++;
+        for(const q of [i-1,i+1,i-W,i+W])if(core[q]){core[q]=0;stack[end++]=q;}
+      }
+      if(end<14)continue;
+      let high=rows.findIndex(Boolean), low=rows.findLastIndex(Boolean);
+      if(high<2 || low>H-3 || low-high>18){
+        // A visible shaft is still attached. The head is the widest band, so cut the narrow rows.
+        high=0;
+        for(let v=1;v<H;v++)if(rows[v]>rows[high])high=v;
+        const wide=.5*rows[high];
+        low=high;
+        while(high && rows[high-1]>=wide)high--;
+        while(low<H-1 && rows[low+1]>=wide)low++;
+      }
+      let n=0,solid=0,sx=0,sy=0,k1=0,k2=0,x=0,y=0,left=W,right=0;
+      for(let k=0;k<end;k++){
+        const u=stack[k]%W,v=stack[k]/W|0;
+        if(v<high || v>low)continue;
+        n++;x+=u;y+=v;left=Math.min(left,u);right=Math.max(right,u);if(mask[stack[k]]===2){solid++;sx+=u;sy+=v;}
+        const q=shade[stack[k]];k1+=q;k2+=q*q;
+      }
+      if(right-left<8 && (left<14 || right>W-15))continue;   // only a sliver of the head is in view
+      if(n<14 || n>620 || (solid<.12*n && k2/n-(k1/n)**2<.004) ||   // an even shade of the floor is a shadow
+          left<2 || right>W-3 || high<1 || low>H-2 || right-left>44 || low-high>30)continue;
+      // Leave a shadow touching the head out of the position.
+      if(solid>.4*n){x=sx*n/solid;y=sy*n/solid;}
+      found.push({x:(x/n-W/2)/scale,y:(y/n-H/2)/scale,n,rear:(left-W/2)/scale,wide:(right-left+1)/scale});
+    }
+    return found.sort((a,b)=>b.n-a.n).slice(0,5);
+  }
+
+  // The mark appears as the head passes. Allow the time a slow head needs to cross the mat.
+  function timely(at,mph,markTime){
+    const cross=.25/(mph*.00044704);
+    return markTime===undefined || at>markTime-150-cross && at<markTime+20+cross;
+  }
+
+  // The head crosses the view in a straight line at nearly constant speed, passing the ball.
+  function fitSteel(seen,now,markPath,markTime){
+    let best=null;
+    const fits=[];
+    const all=seen.flatMap(f=>f.found.map(p=>({...p,t:f.t})));
+    for(const a of all)if(a.x<0)for(const c of all){
+      const dt=c.t-a.t,dx=c.x-a.x;
+      if(c.x<=0 || dt<=0 || dt>250 || dx<.3)continue;
+      const v=dx/dt, mph=v*1000/.44704, tan=(c.y-a.y)/dx;
+      if(mph<3 || mph>140 || Math.abs(tan)>.55 || Math.abs(a.y-a.x*tan)>.09)continue;
+      const at=a.t-a.x/v;
+      if(!timely(at,mph,markTime))continue;
+      const inliers=[];
+      let missed=0;
+      for(const f of seen){
+        const X=a.x+v*(f.t-a.t);
+        if(Math.abs(X)>1.25)continue;
+        let hit=null,off=.035+.03*Math.min(1,Math.abs(X));
+        for(const p of f.found){
+          const e=Math.hypot(p.x-X,p.y-(a.y+tan*(X-a.x)));
+          if(e<off){off=e;hit=p;}
+        }
+        if(hit)inliers.push({...hit,t:f.t,off});else if(Math.abs(X)<1.05)missed++;   // the head may be cut off at the very edge
+      }
+      // At about 30 fps the head may be seen only twice. Accept that when nothing contradicts it: no empty
+      // frame between, equal size (the struck ball is smaller), nothing nearer behind, and the mark agrees.
+      if(inliers.length===2){
+        const [p,q]=inliers;
+        if(missed || q.t-p.t<24 || dx<.4 || !Number.isFinite(markPath) || Math.abs(Math.atan(tan)*180/Math.PI-markPath)>6 ||
+           Math.min(p.n,q.n)<.75*Math.max(p.n,q.n) || seen.some(f=>f.t===q.t && f.found.some(o=>o.x>0 && o.x<q.x-.05 && o.n>.3*q.n)))continue;
+      }
+      if(inliers.length<2 || missed>.4*inliers.length)continue;
+      const score=inliers.length-.5*missed-inliers.reduce((sum,p)=>sum+p.off,0)/inliers.length/.02;
+      fits.push({score,v,at});
+      if(!best || score>best.score)best={score,inliers,v,at};
+    }
+    if(!best)return null;
+    // A different swing that explains the frames about as well means the answer is unknown.
+    if(fits.some(f=>f.score>best.score-.6 && (Math.abs(f.v/best.v-1)>.12 || Math.abs(f.at-best.at)>60)))return null;
+    const p=best.inliers,n=p.length,mt=p.reduce((q,o)=>q+o.t,0)/n;
+    const slope=key=>{const m=p.reduce((q,o)=>q+o[key],0)/n;let top=0,bottom=0;for(const o of p){top+=(o.t-mt)*(o[key]-m);bottom+=(o.t-mt)**2;}return [top/bottom,m];};
+    const [vx,mx]=slope('x'),[vy]=slope('y');
+    const impact=mt-mx/vx;
+    const mph=Math.hypot(vx,vy)*1000/.44704;
+    if(now<impact || now-impact>800 || mph>140)return null;
+    const mid=p.reduce((q,o)=>Math.abs(o.x)<Math.abs(q.x)?o:q);
+    return {mph,impact,points:n===2?p:[p[0],mid,p[n-1]],pathDeg:Math.atan2(vy,vx)*180/Math.PI,marker:false,sparse:n===2};
+  }
+
   function tracker(){
     let base, points=[], candidate=null, pair=null, previous;
-    function reset(){base=null;points=[];candidate=pair=previous=null;}
+    const bg=new Float32Array(W*H*4);
+    let seen=[], bgTime=0;
+    function reset(){base=null;seen=[];points=[];candidate=pair=previous=null;}
     function push(px,t){
-      if(!base){base=px.slice();return;}
+      if(!base){base=px.slice();bg.set(px);bgTime=t;return;}
       const adjacent=previous;
       previous=t;
+      const found=locateSteel(px,bg);
+      seen.push({t,found});
+      while(seen.length && t-seen[0].t>900)seen.shift();
+      const rate=1-Math.exp(-Math.max(0,t-bgTime)/300);
+      bgTime=t;
+      for(let i=0;i<px.length;i++)bg[i]+=(px[i]-bg[i])*rate;
       const p=locate(px,base);
       if(!p) return;
       const last=points.at(-1);
@@ -149,18 +286,18 @@ const Overhead = (() => {
       const intercept=a.y-a.x*(c.y-a.y)/(c.x-a.x);
       const mph=1000*Math.hypot(c.x-a.x,c.y-a.y)/dt/0.44704;
       if(Math.abs(intercept)>0.105 || Math.abs(c.y-a.y)>0.55*(c.x-a.x) ||
-         error>0.025+0.13*(c.x-a.x) || mph<3 || mph>140) return;
+         error>(c.n?0.015+0.04*(c.x-a.x):0.025+0.13*(c.x-a.x)) || mph<3 || mph>140) return;
       const impact=a.t-a.x*dt/(c.x-a.x);
       if(!candidate || impact-candidate.impact>100 || Math.abs(b.x)<candidate.center)
         candidate={mph,impact,points:[a,b,c],pathDeg:Math.atan2(c.y-a.y,c.x-a.x)*180/Math.PI,center:Math.abs(b.x),marker:!p.kind};
     }
-    function take(t,markPath){
-      const full=candidate, sparse=pair;
-      candidate=pair=null;points=[];
-      if(full && t>=full.impact && t-full.impact<800)return full;
-      if(sparse && t>=sparse.impact && t-sparse.impact<600 &&
-         Number.isFinite(markPath) && Math.abs(sparse.pathDeg-markPath)<=6)return sparse;
-      return null;
+    function take(t,markPath,markTime){
+      const full=candidate, sparse=pair, steel=fitSteel(seen,t,markPath,markTime);
+      candidate=pair=null;points=[];seen=[];
+      if(full && t>=full.impact && t-full.impact<800 && timely(full.impact,full.mph,markTime))return full;
+      const twice=sparse && t>=sparse.impact && t-sparse.impact<600 && timely(sparse.impact,sparse.mph,markTime) &&
+         Number.isFinite(markPath) && Math.abs(sparse.pathDeg-markPath)<=6;
+      return twice && (sparse.marker || !steel) ? sparse : steel;
     }
     return {push,take,reset};
   }
