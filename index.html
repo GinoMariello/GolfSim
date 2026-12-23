@@ -407,9 +407,9 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
 <script src="hitwatch.js?v=2"></script>
-<script src="clubblur.js?v=1"></script>
+<script src="clubblur.js?v=2"></script>
 <script src="swing-review.js?v=1"></script>
-<script src="camera-tools.js?v=edges3"></script>
+<script src="camera-tools.js?v=edges4"></script>
 <script src="live-camera.js?v=2"></script>
 <script src="clubreader.js"></script>
 <script src="club-glyphs.js?v=1"></script><script src="sole-model.js?v=1"></script><script src="club-scan.js?v=5"></script>
@@ -750,7 +750,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     if(!settled)return null;
     lastPose=null;
     try{plane=plane.moved(pose.x/markScale,pose.y/markScale,pose.turn);}catch{return px;}
-    det?.realign();
+    det?.realign();history.moved();
     if(state!=='swing')optical.reset();
     return plane.render(wctx,frame,markScale);
   }
@@ -797,7 +797,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
         if (watch && !hitAt && (ev.slow && watch.knows || !watch.struck(ev.since))) { ballSet(px, 'touched'); return; }       // a hand or foot brushed the mat
         ev.ball = !!hitAt; hitAt = 0; read(px, ev, now); return; }
     }
-    if (hitAt && now - hitAt > 500) { const since = hitAt; hitAt = 0; slideAt = 0; read(px, { since, ball: true }, now); }   // a clean strike leaves no mark
+    if (hitAt && now - hitAt > 500) { const since = Math.min(hitAt, slideAt || hitAt); hitAt = 0; slideAt = 0; read(px, { since, ball: true }, now); }   // a clean strike leaves no mark
     // club reading pauses for 4 s after any swing, so a ball rolling away isn't mistaken for a club sole
     if (!plane && onClub && state === 'idle' && !ocrBusy && now - lastOcr > 1200 && Date.now() - tImpact > 4000) { lastOcr = now; readClub(px, roi, thr); }
   }
@@ -1010,7 +1010,7 @@ function fillPairing() {
   if (!pairing || !/^[A-Z]{4}$/.test(code)) return;
   pairing.querySelector('.code').textContent = code;
   if (!window.qrcode) return;                    // the letters still work without the drawing library
-  const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?join=' + code); q.make();
+  const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?v=' + Date.now().toString(36) + '&join=' + code); q.make();      // a new address each time, so the phone never runs an old copy
   pairing.querySelector('.qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: 'Code that opens GolfSim on the phone' });
 }
 function openRoom(code) {
