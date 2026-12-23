@@ -217,10 +217,21 @@ button:disabled {opacity:.45;cursor:default}
 #courseView:not(.expanded) #windHud {top:62px}
 #tvBtn {position:absolute;z-index:2;top:10px;left:10px;background:#0d1a14ed;font-weight:600}
 .expanded #tvBtn,#tvHud {display:none}
+#cue {position:absolute;z-index:4;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:92%;box-sizing:border-box;padding:8px 18px;border-radius:12px;background:#0d1a14ed;color:var(--flag);font:700 clamp(24px,5.5vmin,40px)/1.15 var(--display);text-align:center;pointer-events:none}
+#cue[hidden] {display:none}
+#turnBanner:not([hidden])~#cue {bottom:66px}
+@media(max-width:820px){#cue {bottom:66px}}
+#courseView.expanded #cue {bottom:168px}
+body.tv #courseView #cue {bottom:calc(var(--bar) + 1.5vmin);font-size:clamp(22px,7vmin,110px);padding:1vmin 3.5vmin;border-radius:2vmin}
+#remoteView {gap:14px}
+#remoteView.off #remoteKeys,#remoteView.off #remoteClubs {opacity:.4;pointer-events:none}
+#remoteKeys {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#remoteKeys button {min-height:64px;font:700 24px var(--display)}
+#remoteKeys [data-key=puttBtn],#remoteKeys [data-key=nextHole],#remoteKeys [data-key=gameAgain],#remoteKeys [data-key=undoBtn] {grid-column:1/-1}
 body.tv {overflow:hidden}
 body.tv #host #courseView {position:fixed;inset:0;width:100%;height:100%;min-height:0;z-index:100;border-radius:0;--bar:max(16vmin,74px);background:#0d1a14}
 body.tv #courseView canvas {height:calc(100% - var(--bar))}
-body.tv #courseView>:not(canvas):not(#tvHud):not(#windHud) {display:none}
+body.tv #courseView>:not(canvas):not(#tvHud):not(#windHud):not(#cue) {display:none}
 body.tv #tvHud {display:block;position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--chalk);padding:3vmin 4vmin}
 #tvTop {position:absolute;top:3vmin;left:4vmin;max-width:56%;display:grid;gap:.4vmin;padding:1.6vmin 2.2vmin;background:#0d1a14d9;border-radius:1.4vmin}
 #tvTitle {font:700 clamp(18px,4.6vmin,64px)/1.1 var(--display)}
@@ -232,13 +243,13 @@ body.tv #tvHud {display:block;position:absolute;inset:0;z-index:3;pointer-events
 #tvBar span {display:block;font-size:clamp(12px,2.3vmin,32px);color:var(--muted)}
 #tvBar b {font:700 clamp(22px,7.4vmin,110px)/1 var(--display);white-space:nowrap}
 #tvClub {color:var(--flag)}
-@media(max-aspect-ratio:1/1){body.tv #host #courseView {--bar:130px} #tvBar {flex-direction:column;align-items:stretch;justify-content:center;gap:8px} #tvStats {flex:none;flex-wrap:wrap;gap:6px 18px}}
+@media(max-aspect-ratio:1/1){body.tv #host #courseView {--bar:130px} #tvBar {flex-direction:column;align-items:stretch;justify-content:center;gap:8px} #tvStats {flex:none;gap:8px} #tvStats b {font-size:5.4vw} #tvStats span {font-size:11px}}
 #tvLink {position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);width:min(80%,30em);margin:0;padding:2vmin 3vmin;text-align:center;background:#0d1a14f2;border-radius:1.4vmin;font-size:clamp(16px,3.4vmin,48px)}
 #tvLink[hidden],#tvLink:has(~#tvExit:not([hidden])) {display:none}
 #tvExit {position:absolute;right:4vmin;bottom:calc(var(--bar) + 2vmin);pointer-events:auto;opacity:.75}
 body.tv #courseView #windHud {top:auto;bottom:calc(var(--bar) + 2vmin);left:4vmin;right:auto}
 #practiceMsg {margin:0;font-size:14px;line-height:1.4;min-height:1.4em}
-body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar #practiceMsg {display:none}
+body.onRange #playBar>:not(#club):not(#undoBtn):not(#practiceMsg),body:not(.onRange) #playBar #practiceMsg {display:none}
 </style>
 </head>
 <body>
@@ -252,12 +263,6 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
   <div class="card" id="who"></div>
   <button class="primary start" id="startSolo"><b>Play on this phone</b><span>One device does everything</span></button>
   <button class="start" id="startScreen"><b>Use a computer screen</b><span>The phone watches the mat, the computer shows the course</span></button>
-  <button class="start" id="startTV"><b>This is the TV</b><span>Show the 3D shot here while another device plays</span></button>
-  <div class="role" id="tvCard" hidden>
-    <p>On the phone or computer that is playing, tap <b>Show on TV</b>. Then type the four letters it shows.</p>
-    <input type="text" id="codeTV" aria-label="Code from the playing device" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off">
-    <button class="primary" id="joinTV">Show the shot here</button>
-  </div>
   <div class="role" id="joinCard" hidden>
     <h2>Connect this phone</h2>
     <p>On the computer, open this same page and choose <b>Use a computer screen</b>. Then type the four letters it shows.</p>
@@ -280,6 +285,21 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
         <button id="startHost">Start range</button>
         <button id="wifiHost">Start with phone camera</button>
         <button id="showJoin">Use this device as the camera</button>
+      </div>
+      <div class="role">
+        <h2>Phone remote</h2>
+        <p>Pick clubs, aim and putt from a second phone.</p>
+        <input type="text" id="codeRemote" aria-label="Range code for the remote" placeholder="Range code" maxlength="4" autocapitalize="characters" autocomplete="off">
+        <button id="joinRemote">Use as the remote</button>
+      </div>
+      <div class="role">
+        <h2>TV screen</h2>
+        <button id="startTV">This is the TV</button>
+        <div id="tvCard" hidden>
+          <p>On the phone or computer that is playing, tap <b>Show on TV</b>, then <b>Other ways</b>. Type the four letters here.</p>
+          <input type="text" id="codeTV" aria-label="Code from the playing device" placeholder="Code" maxlength="4" autocapitalize="characters" autocomplete="off">
+          <button class="primary" id="joinTV">Show the shot here</button>
+        </div>
       </div>
       <div class="role">
         <h2>Swing sensor</h2>
@@ -309,6 +329,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
     <button id="viewToggle" hidden>3D</button>
     <button id="camToggle" hidden>Cam: Behind</button>
     <button id="tvBtn">Show on TV</button>
+    <div id="cue" role="status" hidden></div>
     <div id="tvHud"><div id="tvTop"><b id="tvTitle"></b><span id="tvText"></span></div><p id="tvStatus" role="status"></p>
       <div id="tvBar"><div><span>Next club</span><b id="tvClub"></b></div><div id="tvStats"></div></div><p id="tvLink">Connecting to the game…</p><button id="tvExit" hidden>Exit TV view</button></div>
     <div id="windHud" hidden><span id="windArrow">↑</span><b id="windTxt"></b></div>
@@ -358,6 +379,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <select id="club" aria-label="Club"></select>
+        <button id="undoBtn" hidden>Undo shot</button>
         <button id="demo">Demo swing</button>
       </div>
       <div class="board" id="board">
@@ -382,6 +404,7 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
         <span class="muted">Range code</span><span class="code" id="code">····</span>
       </div>
       <button id="showPair" hidden>Show QR code</button>
+      <button id="pairRemote">Use a phone as the remote</button>
       <p id="wifiHelp" class="muted" hidden>Open this same page on your phone, tap Use a computer screen, and type this code. The phone's camera view then opens here so you can line up the mat.</p>
       <div id="liveFeeds"></div>
       <ul class="devices" id="devices"><li>This screen</li></ul>
@@ -419,6 +442,14 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 </section>
 
 <!-- SWING SENSOR -->
+<section id="remoteView" class="solo" hidden>
+  <p class="status" id="remoteLink" role="status">Connecting…</p>
+  <div id="remoteHelp" hidden><p>Still not linked? Allowing the camera helps the two devices find each other. Nothing is recorded.</p><button id="remoteAllow">Allow camera to connect</button></div>
+  <div><h1 id="remoteTitle">Remote</h1><p id="remoteText"></p><p class="muted" id="remoteShot"></p></div>
+  <div id="remoteKeys"><button data-key="aimL" hidden>◀ Aim left</button><button data-key="aimR" hidden>Aim right ▶</button><button class="primary" data-key="puttBtn" hidden>Putt</button><button class="primary" data-key="nextHole" hidden>Next hole</button><button class="primary" data-key="gameAgain" hidden>Play again</button><button data-key="undoBtn" hidden>Undo shot</button></div>
+  <div class="clubgrid" id="remoteClubs"></div>
+</section>
+
 <section id="sensorView" class="solo" hidden>
   <h1>Swing sensor</h1>
   <p class="muted">Strap the phone to your lead forearm, screen out. Keep this page open.</p>
@@ -433,9 +464,9 @@ body.onRange #playBar>:not(#club):not(#practiceMsg),body:not(.onRange) #playBar 
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async onload="window.fillPairing?.()"></script>
 <script src="sim.js?v=bag1"></script>
-<script src="saves.js?v=3"></script>
+<script src="saves.js?v=4"></script>
 <script src="tutorial.js?v=5"></script>
 <script src="strikedet.js?v=slide1"></script>
 <script src="overhead.js?v=slide1"></script>
@@ -991,6 +1022,8 @@ function startHost() {
     showScanStatus('Center the upright marking in the camera. Hold still for three reads.');
     if(hostScan)hostScan();else broadcast({type:'scanClub'});
   };
+  $('undoBtn').onclick = undoShot;
+  if ($('hostCam').checked) new MutationObserver(() => matCue($('hostCamStatus').textContent)).observe($('hostCamStatus'), { childList: true, characterData: true, subtree: true });
   $('demo').onclick = () => {
     const path = (Math.random() - 0.5) * 8;
     onReading({ type: 'cam', demo: true, t: Date.now(), mark: { path, along: Math.random() * 0.3 - 0.1, lat: (Math.random() - 0.5) * 0.6 } });
@@ -1034,11 +1067,11 @@ function suggestClub(club,method) {
 }
 // Scan to open this page on the phone, already joined to this computer.
 let pairing;
-function showPairing() {
-  const d = pairing = make('dialog', { className: 'sheet pairing' }); d.setAttribute('aria-labelledby', 'pairTitle'); d.onclose = () => { d.remove(); if (pairing === d) pairing = null; };
-  d.append(make('div', { className: 'head' }, make('h2', { id: 'pairTitle', textContent: 'Connect your phone' }), make('button', { textContent: 'Close', onclick: () => d.close() })),
-    make('p', { textContent: 'Point the iPhone camera at this code and tap the link. Allow the camera when it asks. Its view then opens here.' }),
-    make('div', { className: 'qr' }), make('p', {}, 'Or open this page on the phone, tap Use a computer screen and type ', make('b', { className: 'code', textContent: '····' })),
+function showPairing(kind = 'join') {                            // 'join': the camera phone, 'remote': a phone that picks clubs and aims
+  const d = pairing = make('dialog', { className: 'sheet pairing' }), remote = kind === 'remote'; d.dataset.kind = kind; d.setAttribute('aria-labelledby', 'pairTitle'); d.onclose = () => { d.remove(); if (pairing === d) pairing = null; };
+  d.append(make('div', { className: 'head' }, make('h2', { id: 'pairTitle', textContent: remote ? 'Use a phone as the remote' : 'Connect your phone' }), make('button', { textContent: 'Close', onclick: () => d.close() })),
+    make('p', { textContent: remote ? 'Scan this with a second phone, not the one watching the mat, and tap the link. It can then pick clubs, aim, putt and undo.' : 'Point the iPhone camera at this code and tap the link. Allow the camera when it asks. Its view then opens here.' }),
+    make('div', { className: 'qr' }), make('p', {}, remote ? 'Or open this page on the phone, go to More options, Phone remote and type ' : 'Or open this page on the phone, tap Use a computer screen and type ', make('b', { className: 'code', textContent: '····' })),
     make('p', { className: 'muted', textContent: 'Use the same Wi-Fi on both. If the phone keeps saying it is connecting, open System Settings, Privacy & Security, Local Network on a Mac and turn on this browser.' }));
   document.body.append(d); d.showModal(); fillPairing();
 }
@@ -1047,7 +1080,7 @@ function fillPairing() {
   if (!pairing || !/^[A-Z]{4}$/.test(code)) return;
   pairing.querySelector('.code').textContent = code;
   if (!window.qrcode) return;                    // the letters still work without the drawing library
-  const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?v=' + Date.now().toString(36) + '&join=' + code); q.make();      // a new address each time, so the phone never runs an old copy
+  const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?v=' + Date.now().toString(36) + '&' + pairing.dataset.kind + '=' + code); q.make();      // a new address each time, so the phone never runs an old copy
   pairing.querySelector('.qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: 'Code that opens GolfSim on the phone' });
 }
 function openRoom(code) {
@@ -1090,15 +1123,17 @@ function openRoom(code) {
       asked=needed;
       view?.show(msg,picture);
       clearTimeout(stale);
-      stale=setTimeout(()=>{label.textContent='Camera paused · check phone'; image.hidden=true; view?.show({help:'Camera paused. Check the phone.'});},4000);
+      stale=setTimeout(()=>{TV.matStatus='';label.textContent='Camera paused · check phone'; image.hidden=true; view?.show({help:'Camera paused. Check the phone.'});},4000);
     }
     conn.on('data', msg => {
       if(msg.type==='ping'){conn.send({type:'pong'});return;}
       if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices();
         if(msg.role==='tv'){conn.toTV=s=>{if(conn.open)conn.send({type:'tv',s});};TV.add(conn.toTV);return;}
-        pairing?.close();
+        if(msg.role==='remote'){conn.toTV=s=>{if(conn.open)conn.send({type:'tv',s});};TV.add(conn.toTV);}
+        if((msg.role==='remote')===(pairing?.dataset.kind==='remote'))pairing?.close();
         if(msg.role==='camera')setTimeout(()=>{if(!feed && conn.open)updateFeed({state:'Waiting for the camera',fps:0,help:'The phone is linked but its camera has not started. Look at the phone: tap Allow if it asks for the camera. Otherwise close its GolfSim tab, open the page again and reconnect.'});},4000);
         conn.send({ type: 'club', club: $('club').value }); conn.send({ type: 'thr', value: knob('kThr') }); }
+      else if(msg.type==='press'){if(devices.get(conn.peer)==='remote')Remote.press(msg.key);}
       else if(msg.type==='liveStatus') updateFeed(msg);
       else if (msg.type === 'club') setClub(msg.club, 'from phone');
       else if (msg.type === 'scanStatus' && devices.get(conn.peer)==='camera')showScanStatus(msg.message);
@@ -1112,7 +1147,7 @@ function openRoom(code) {
         if(typeof attach==='function')replayTarget={id:msg.replayId,attach};
       }
     });
-    conn.on('close', () => { TV.remove(conn.toTV); clearTimeout(stale); view?.close(); feed?.remove(); links.delete(conn); devices.delete(conn.peer); listDevices(); });
+    conn.on('close', () => { TV.remove(conn.toTV); if(devices.get(conn.peer)==='camera')TV.matStatus=''; clearTimeout(stale); view?.close(); feed?.remove(); links.delete(conn); devices.delete(conn.peer); listDevices(); });
   });
 }
 
@@ -1151,7 +1186,7 @@ function listDevices() {
   $('showPair').hidden=$('wifiHelp').hidden=$('hostCam').checked || [...devices.values()].includes('camera');
   const ul = $('devices'); ul.textContent = '';
   const li = document.createElement('li'); li.textContent = 'This screen' + ($('hostCam').checked ? ' (camera)' : ''); ul.append(li);
-  for (const role of devices.values()) { const l = document.createElement('li'); l.textContent = role === 'sensor' ? 'Swing sensor' : role === 'tv' ? 'TV' : 'Extra camera'; ul.append(l); }
+  for (const role of devices.values()) { const l = document.createElement('li'); l.textContent = role === 'sensor' ? 'Swing sensor' : role === 'tv' ? 'TV' : role === 'remote' ? 'Phone remote' : 'Extra camera'; ul.append(l); }
 }
 
 // How many cameras are watching the mat (this screen's, plus linked extra cameras).
@@ -1223,6 +1258,7 @@ function finishShot() {
   const speedMph = optical ?? Math.min(140, peak
     ? peak / 100 * knob('kSensorK')
     : known || c.speed * knob('kSpeedPct') / 100);
+  keepUndo();
   if (optical && !p.cams.some(r => r.demo)) lastSpeed[speedKey(club)] = optical;
   const path = Math.max(-20, Math.min(20, avg('path')));
   // Face: read from the mark's end slant when a camera could (face = path + face-to-path); otherwise estimated from the path.
@@ -1247,7 +1283,48 @@ function finishShot() {
     const msg = Courses.applyShot(round, shot, aim);
     afterStroke(msg);
   } else practiceShot({ demo, measured: !!(optical || peak) });
+  carryCue = `${Math.round(shot.carry)} yd carry`;
   animate();
+}
+
+// ---------- undo: everything one stroke changes, kept until the next hole, round or game ----------
+let undo = null;
+function keepUndo() {
+  const club = $('club').value;
+  undo = { mode, club, aim, speedKey: speedKey(club), speed: lastSpeed[speedKey(club)], who: me(), savedAt: 0,
+    golfers, active: activePlayer, states: golfers.map(g => ({ state: g.state, was: g.state && { ball: g.state.ball, lie: g.state.lie, strokes: g.state.strokes, done: g.state.done, shots: g.state.shots.slice() }, scores: g.scores.slice(), demo: g.demo })),
+    list: practice.shots, count: practice.shots.length, game: practice.game, gameWas: structuredClone(practice.game), target: practice.target };
+}
+const canUndo = () => !!undo && undo.mode === mode && undo.who === me() && (mode === 'course'
+  ? undo.golfers === golfers && undo.states.every((s, i) => s.state === golfers[i].state)
+  : undo.list === practice.shots && undo.game === practice.game);
+function undoShot() {
+  if (!canUndo()) return;
+  const u = undo; undo = null; discardPending(); handoff = null; carryCue = ''; cue('Shot undone', 2500);
+  if (u.speed === undefined) delete lastSpeed[u.speedKey]; else lastSpeed[u.speedKey] = u.speed;    // don't reuse a misread speed
+  if (u.savedAt) saves.removeShot(u.savedAt);
+  for (const el of $('board').querySelectorAll('b')) el.textContent = '–';
+  $('impactReplay').hidden = true;
+  if (mode === 'course') {
+    u.states.forEach((s, i) => { Object.assign(golfers[i].state, s.was); golfers[i].scores = s.scores; golfers[i].demo = s.demo; });
+    activate(u.active);
+  } else { practice.shots.length = u.count; practice.game = u.gameWas; practice.target = u.target; practice.st.shots = []; showPractice('Shot undone.'); }
+  $('club').value = u.club; broadcast({ type: 'club', club: u.club }); aim = u.aim;
+  if (mode === 'course') { updateHole('Shot undone'); saveRound(); }
+  $('shotSource').textContent = 'Shot undone.';
+  drawRange();
+}
+
+// ---------- pop-up at the bottom of the view: when to swing, then how far it went ----------
+let readyCue = '', carryCue = '', cueTimer = 0;
+function cue(text, ms) {
+  clearTimeout(cueTimer); cueTimer = ms ? setTimeout(() => { cueTimer = 0; cue(readyCue); }, ms) : 0;
+  $('cue').textContent = text; $('cue').hidden = !text;
+}
+function matCue(status) {
+  const now = status.startsWith('Ready. Ball set') ? 'Ball set. Swing when ready.' : '';
+  if (now === readyCue) return;
+  readyCue = now; if (now || !cueTimer) cue(now);
 }
 
 // ---------- course play ----------
@@ -1355,6 +1432,7 @@ function afterStroke(msg){
   if(handoff===null&&!round.done)autoClub();
   updateHole(msg);
   if(round.i<lastHole()||!golfers.every(g=>g.state.done))return saveRound();
+  undo=null;                                                       // the round is in the record now
   saves.clearProgress(cardKey());
   const counted=golfers.filter(g=>!g.demo),n=counted.length?saves.addRound(round.course,Courses.par(round.course,part()),counted,part()):0;
   $('holeMsg').append(n?' Round saved.':counted.length?'':' Rounds with demo swings aren’t saved to your record.');
@@ -1535,7 +1613,7 @@ function drawHole(prog) {
 
 function bindFullscreen(){
   const view=$('courseView'), toggle=$('fullView'), bar=$('playBar');
-  const controls=['club','aimL','aimR','puttBtn','nextHole','holeMsg','practiceMsg'].map(id=>{
+  const controls=['club','undoBtn','aimL','aimR','puttBtn','nextHole','holeMsg','practiceMsg'].map(id=>{
     const el=$(id), slot=document.createComment(id);
     el.before(slot);
     return {el,slot};
@@ -1593,7 +1671,7 @@ function bindCourse() {
   // ponytail: the putt reads the green itself and adds amateur error; feed it sensor stroke speed once putting swings are calibrated
   $('puttBtn').onclick = () => {
     if(pending||round.done||handoff!==null||!puttable())return;
-    afterStroke(Courses.putt(round));animate();
+    keepUndo();carryCue='';afterStroke(Courses.putt(round));animate();
   };
   $('nextHole').onclick = () => {
     if(handoff!==null){advanceTurn();return;}
@@ -1680,11 +1758,12 @@ function animate(ms, landed) {
   const tick = now => {
     const at = dur ? Math.min(1, (now - start) / dur) : 1; drawRange(at);
     while (cues.length && cues[0][0] <= at) Sound.play(cues.shift()[1]);
-    if (now - start < dur) anim = requestAnimationFrame(tick); else { if(handoff!==null)advanceTurn(); landed?.(); } };
+    if (now - start < dur) anim = requestAnimationFrame(tick); else { if(handoff!==null)advanceTurn(); landed?.(); if(carryCue)cue(carryCue,6000); } };
   anim = requestAnimationFrame(tick);
 }
 
 function drawRange(prog = 1) {
+  $('undoBtn').hidden = !canUndo();
   Sound.scene(mode === 'course' && round?.h.style || 'parkland');
   const cv = $('range'), dpr = devicePixelRatio || 1, in3d = use3d && View3D.ready && (mode === 'range' || !!round);
   $('viewToggle').hidden = false;
@@ -1834,7 +1913,7 @@ function practiceShot({ demo, measured, example }) {
   if (practice.target) s.away = Math.hypot(rest[0] - Courses.targetSpot(targetOf(practice.target))[0], rest[1] - Courses.targetSpot(targetOf(practice.target))[1]);
   practice.shots.push(s);
   const g = practice.game, player = g?.players[g.turn];
-  if (measured && !demo && (!g || player === g.players[0])) saves.addShot({ t: Date.now(), club: s.club, carry: s.carry, total: r1(shot.total), off: s.off, speed: r1(shot.clubSpeed), ball: r1(shot.ballSpeed) });
+  if (measured && !demo && (!g || player === g.players[0])) saves.addShot({ t: (undo || {}).savedAt = Date.now(), club: s.club, carry: s.carry, total: r1(shot.total), off: s.off, speed: r1(shot.clubSpeed), ball: r1(shot.ballSpeed) });
   let msg = practice.target ? `${s.away.toFixed(0)} yd from the ${practice.target} flag.` : '';
   if (g && !g.over) {
     if (demo || !measured) player.demo = true;
@@ -1843,6 +1922,7 @@ function practiceShot({ demo, measured, example }) {
       const rule = Games.LIST[g.id], top = Games.winners(g), many = g.players.length > 1;
       msg += many ? ` ${top.length > 1 ? 'Tie between ' + top.map(p => p.name).join(' and ') : top[0].name + ' wins'} with ${rule.show(top[0].score)}!` : ` Final score: ${rule.show(top[0].score)}.`;
       const records = g.players.filter((p, i) => !p.demo && saves.best(i || saves.signedIn ? p.name : '', g.id, p.score));
+      if (records.length) undo = null;                               // a saved best stays
       if (records.length) msg += many ? ` New personal best for ${records.map(p => p.name).join(' and ')}.` : ' New personal best!';
       else if (!many && player.demo) msg += ' Demo swings don’t count toward your best.';
       practice.target = null;
@@ -2079,7 +2159,7 @@ const showJoin = () => { $('joinCard').hidden=false; $('joinCard').scrollIntoVie
 $('showJoin').onclick = showJoin;
 // The same button does the right half of the pairing on each device: a touch device joins as the camera, a computer shows the code.
 $('startScreen').onclick = () => matchMedia('(pointer: coarse)').matches ? showJoin() : $('wifiHost').click();
-$('showPair').onclick = showPairing;
+$('showPair').onclick = () => showPairing();
 $('endLive').onclick = () => location.reload();
 $('joinCam').onclick = () => {
   let thr = 60;   // follows the range screen's slider
@@ -2128,18 +2208,22 @@ if (/^[a-z]{4}$/i.test(scanned || '')) {
   history.replaceState(null, '', location.pathname);       // a later reload starts normally
   $('codeCam').value = scanned.toUpperCase(); $('joinCam').click();
 }
+// Tap a club; the highlighted one follows the playing screen.
+function clubPicker(grid, send) {
+  const short = c => ({ Driver: 'Dr', '3 Wood': '3W', '5 Wood': '5W', '4 Hybrid': '4H', Pitch: 'Pitch', Chip: 'Chip' })[c] || c.replace(' Iron', 'i');
+  const show = club => { for (const b of grid.children) b.setAttribute('aria-pressed', b.dataset.club === club); };
+  grid.textContent = '';
+  for (const c of Object.keys(Sim.CLUBS)) {
+    const b = document.createElement('button'); b.textContent = short(c); b.dataset.club = c; b.setAttribute('aria-label', c);
+    b.onclick = () => { send({ type: 'club', club: c }); show(c); };
+    grid.append(b);
+  }
+  return show;
+}
 $('joinSensor').onclick = () => {
   if (join($('codeSensor').value, 'sensor', $('sensorLink'), (send, conn) => {
-    // club picker: tap a club, or scan the sole with this phone's camera; follows the range's choice too
-    const short = c => ({ Driver: 'Dr', '3 Wood': '3W', '5 Wood': '5W', '4 Hybrid': '4H', Pitch: 'Pitch', Chip: 'Chip' })[c] || c.replace(' Iron', 'i');
-    const show = club => { for (const b of $('clubGrid').children) b.setAttribute('aria-pressed', b.dataset.club === club); };
-    $('clubGrid').textContent = '';
-    for (const c of Object.keys(Sim.CLUBS)) {
-      const b = document.createElement('button'); b.textContent = short(c); b.dataset.club = c; b.setAttribute('aria-label', c);
-      b.onclick = () => { send({ type: 'club', club: c }); show(c); };
-      $('clubGrid').append(b);
-    }
-    conn.on('data', m => { if (m.type === 'club') show(m.club); });
+    const clubPick = clubPicker($('clubGrid'), send);
+    conn.on('data', m => { if (m.type === 'club') clubPick(m.club); });
     $('motionBtn').onclick = async () => {
       try {
         if (typeof DeviceMotionEvent?.requestPermission === 'function' && await DeviceMotionEvent.requestPermission() !== 'granted') throw new Error('denied');
@@ -2149,6 +2233,7 @@ $('joinSensor').onclick = () => {
   })) $('sensorView').hidden = false;
 };
 </script>
-<script src="tv.js?v=1"></script>
+<script src="tv.js?v=3"></script>
+<script src="remote.js?v=1"></script>
 </body>
 </html>
