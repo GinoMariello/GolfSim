@@ -399,8 +399,8 @@ const ClubScan=(()=>{
     const key='golfsim-clubs-v1';
     let bag={};
     try{bag=JSON.parse(localStorage.getItem(key))||{};}catch{}
-    const ui=document.createElement('div');ui.className='bag';
-    ui.innerHTML=`<div class="row"><button data-x="scan">Scan club</button><label><input type="checkbox" data-x="watch"> Watch saved views &amp; tape</label></div>
+    const ui=document.createElement('details');ui.className='bag';
+    ui.innerHTML=`<summary>Scan a club · optional</summary><div class="row"><button data-x="scan">Scan club</button><label><input type="checkbox" data-x="watch"> Watch saved views &amp; tape</label></div>
       <p class="muted">No saved club needed. Show the whole number anywhere inside the box. Slight tilts are fine. Keep it roughly upright, especially 6 and 9. Tilt to avoid glare. Watch mode recognizes saved views or optional tape. Keep still for three reads. Clear the camera before swinging.</p>
       <details><summary>My clubs · saved on this device</summary>
         <p>Frame a distinctive marking the same way each time. Save up to three views per club. Only image features are stored in this browser.</p>
@@ -457,7 +457,7 @@ const ClubScan=(()=>{
     function scan(){
       if(scanning){stop('Scan canceled.');return;}
       if(!canStart()||!video.videoWidth){status.textContent='Finish calibration and clear the pad first.';report(status.textContent);return;}
-      scanning=true;tries=0;vote=consensus();when=-Infinity;guide();
+      ui.open=true;scanning=true;tries=0;vote=consensus();when=-Infinity;guide();
       el('scan').textContent='Cancel scan';status.textContent='Center the upright stamp, saved view or tape.';
     }
     el('scan').onclick=scan;

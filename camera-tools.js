@@ -48,7 +48,7 @@ function setupCheck(video,plane,fps){
     const k=(y*80+x)*4;sum+=(data[k]+2*data[k+1]+data[k+2])/4;n++;
   }
   const light=sum/n;
-  const checks=[light<55?'Add light':light>220?'Reduce glare':'Light OK',!fps?'Measuring fps':fps<55?'Low frame rate':fps+' fps'];
+  const checks=[light<55?'Add light':light>220?'Reduce glare':'Light OK',!fps?'Measuring fps':fps<45?'Low frame rate':fps+' fps'];
   if(!plane)checks.push('Frame all four corners');
   else{
     const pts=plane.outline;
