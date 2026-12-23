@@ -52,7 +52,17 @@ const View3D = (() => {
     // desert: watered turf cut into red ground; alpine: cooler, darker grass under grey peaks
     desert: { fairway: 0x74a94a, cut: 0x86a052, green: 0x62b850, tee: 0x74a94a, rough: 0xc08a58, trees: 0xb9764a, ob: 0xae6a42, bunker: 0xf2e2bd, water: 0x2f6f86 },
     alpine: { fairway: 0x68a654, cut: 0x3f8547, green: 0x5bb35c, tee: 0x68a654, rough: 0x42703f, trees: 0x2b5134, ob: 0x2a4a33, bunker: 0xe9e2cf, water: 0x2b6a86 },
+    // tropical: beach running into the sea; autumn: turning leaves; winter: mown turf through snow
+    tropical: { fairway: 0x6fb350, cut: 0x4c9a45, green: 0x5fc25a, tee: 0x6fb350, rough: 0x5b963f, trees: 0x7fa04c, ob: 0xe3d0a0, bunker: 0xf6ebcb, water: 0x1f8fa3 },
+    autumn: { fairway: 0x7aa64a, cut: 0x6f8f3e, green: 0x62b552, tee: 0x7aa64a, rough: 0x7d7a3a, trees: 0x8a5a2c, ob: 0x7c4f28, bunker: 0xe9d9ab, water: 0x2f5568 },
+    winter: { fairway: 0x6f9f5c, cut: 0xa9bfae, green: 0x62ad5c, tee: 0x6f9f5c, rough: 0xc6d2da, trees: 0xd0dbe2, ob: 0xd0dbe2, bunker: 0xcdb98a, water: 0x7fa6b8 },
   };
+  // Season colors multiplied over a tree's own leaves, one picked per tree.
+  const LEAVES = {
+    autumn: { oak: [[2.6, 0.8, 0.45], [3, 1.2, 0.4], [2.1, 0.5, 0.4]], birch: [[2.4, 1.5, 0.35], [2.7, 1.2, 0.35]] },
+    winter: { pine: [[2.3, 2.2, 3.2], [1.6, 1.6, 2.2]] },
+  };
+  const leafTint = (h, kind, rnd) => { const set = LEAVES[h.style]?.[kind]; return new (T().Color)(...(set ? set[rnd() * set.length | 0] : [1, 1, 1])); };
   const TREE = {   // crown color, trunk color, trunk share of height
     pine: [0x3a6c3c, 0x4e3a2a, 0.28], oak: [0x4a7d36, 0x56412f, 0.42], birch: [0x86b155, 0xd8d4c8, 0.38],
   };
@@ -339,13 +349,13 @@ const View3D = (() => {
     const n = new Map();
     for (const it of treeLOD.items) {
       const m = treeLOD.meshes.get(it.tpl), c = n.get(it.tpl) || { f: 0, b: 0 }; n.set(it.tpl, c);
-      if (Math.hypot(it.x - cx, it.y - cy) < LOD_YD) { m.br.setMatrixAt(c.f, it.full); m.lv.setMatrixAt(c.f++, it.full); }
-      else m.bb.setMatrixAt(c.b++, it.card);
+      if (Math.hypot(it.x - cx, it.y - cy) < LOD_YD) { m.br.setMatrixAt(c.f, it.full); m.lv.setColorAt(c.f, it.tint); m.lv.setMatrixAt(c.f++, it.full); }
+      else { m.bb.setColorAt(c.b, it.tint); m.bb.setMatrixAt(c.b++, it.card); }
     }
     for (const [tpl, m] of treeLOD.meshes) {
       const c = n.get(tpl) || { f: 0, b: 0 };
       m.br.count = m.lv.count = c.f; m.bb.count = c.b;
-      for (const k of ['br', 'lv', 'bb']) m[k].instanceMatrix.needsUpdate = true;
+      for (const k of ['br', 'lv', 'bb']) { m[k].instanceMatrix.needsUpdate = true; if (m[k].instanceColor) m[k].instanceColor.needsUpdate = true; }
     }
   }
   function billboardMaterial(tex) {
@@ -537,7 +547,7 @@ const View3D = (() => {
       const r = 85 * (grassModel ? rnd() ** 1.3 : Math.sqrt(rnd())), t = rnd() * Math.PI * 2,   // denser near the camera
         x = around[0] + Math.cos(t) * r, y = around[1] + Math.sin(t) * r;
       const lie = Courses.lieAt(h, [x, y]);
-      if (!['rough', 'cut', 'trees', 'ob'].includes(lie) || h.style === 'desert' && rnd() > 0.16) continue;   // dry ground: a few tufts
+      if (!['rough', 'cut', 'trees', 'ob'].includes(lie) || h.style === 'winter' || h.style === 'desert' && rnd() > 0.16) continue;   // snow: none; dry ground: a few tufts
       if (pathSegs.some(([p, q]) => {                                     // keep the cart path clear
         const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
         return Math.hypot(p[0] + dx * u - x, p[1] + dy * u - y) < 1.8;
@@ -669,6 +679,7 @@ const View3D = (() => {
     group = new THREE.Group(); scene.add(group);
     waters.forEach(w => w.target.dispose()); waters = []; pathSegs = []; tuftAt = ''; camCur = null; treeLOD = null;
     LIE_COLOR = PALETTE[h.style] || PALETTE.parkland;
+    ball.material.color.set(h.style === 'winter' ? 0xff8a3d : 0xffffff);   // orange ball in the snow
 
     const loc = (x, y) => Courses.toLocal(h, [x, y]);
     const base = (x, y) => { const l = loc(x, y); return d.elevation(l.along, l.off); };
@@ -724,28 +735,37 @@ const View3D = (() => {
 
     // The countryside: one big terrain that meets the course's edge exactly and rolls up into hills, so there's no seam or cliff.
     {
-      const links = h.style === 'links' || h.style === 'desert', desert = h.style === 'desert', alpine = h.style === 'alpine', R = 1500, stp = 16, n = Math.ceil(2 * R / stp) + 1;
+      const links = h.style === 'links' || h.style === 'desert', desert = h.style === 'desert', alpine = h.style === 'alpine', winter = h.style === 'winter', isle = h.style === 'tropical', autumn = h.style === 'autumn', R = 1500, stp = 16, n = Math.ceil(2 * R / stp) + 1;
       const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       const outside = (x, y) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+      let sea = Infinity; for (let k = 1; k < pos.length; k += 3) sea = Math.min(sea, pos[k]); sea -= 2.5;   // just below the lowest ground
       const outerH = (x, y) => {
         const dd = outside(x, y), edge = groundAt(Math.min(Math.max(x, x0 + 1), x1 - 1), Math.min(Math.max(y, y0 + 1), y1 - 1));
         const t = Math.min(1, dd / 240), ramp = t * t * (3 - 2 * t);
+        if (isle) {                                                                        // beach, then sea, with green islands far out
+          const s = Math.min(1, dd / 45), a = Math.atan2(y - cy, x - cx), far = Math.max(0, 1 - Math.abs(dd - 800) / 230);
+          return edge + (sea - edge) * s * s * (3 - 2 * s) - (dd ? 0 : 6) + 110 * far * far * Math.max(0, Math.sin(a * 5 + 1) * Math.sin(a * 3) - 0.25);
+        }
         const roll = 12 * Math.sin(x / 170 + 0.7) * Math.sin(y / 210 - 1.1) + 6 * Math.sin(x / 63 + y / 91) + 3 * Math.sin(x / 29 - y / 37);
         const ang = Math.atan2(y - cy, x - cx), ridge = 0.55 + 0.45 * Math.sin(ang * 3 + 1) * Math.sin(ang * 5 - 2);
         const t2 = Math.min(1, Math.max(0, (dd - 420 - 130 * Math.sin(ang * 7)) / 60)), mesa = Math.sin(ang * 6 + 0.8) > 0.1 ? 1 : 0.25;
         const far = desert ? t2 * t2 * (3 - 2 * t2) * 95 * mesa                         // flat-topped mesas
-          : Math.max(0, dd - 260) / 900 * (links ? 14 : alpine ? 260 + 90 * Math.sin(x / 57 + y / 83) : 70) * ridge;
+          : Math.max(0, dd - 260) / 900 * (links ? 14 : alpine || winter ? (winter ? 170 : 260) + 90 * Math.sin(x / 57 + y / 83) : 70) * ridge;
         const inset = Math.min(x - x0, x1 - x, y - y0, y1 - y);                          // >0 inside the course area
         const sink = inset > 0 ? 6 * Math.min(1, inset / 20) : 0;                          // stay well under bunkers and dips
         return edge - 0.4 - sink + ramp * (roll * (links ? 0.5 : 1) + (links ? 3 : 8)) + far;
       };
       const op = new Float32Array(n * n * 3), oc = new Float32Array(n * n * 3), oi = [], cc = new THREE.Color();
-      const near = new THREE.Color(LIE_COLOR.trees), farC = new THREE.Color(desert ? 0x9c5637 : links ? 0x9c9a68 : 0x2b4a2e), stone = new THREE.Color(0x868b90), snow = new THREE.Color(0xf1f5f8);
+      const near = new THREE.Color(LIE_COLOR.trees), farC = new THREE.Color(desert ? 0x9c5637 : links ? 0x9c9a68 : winter ? 0xc3d0da : autumn ? 0x84512a : 0x2b4a2e), stone = new THREE.Color(0x868b90), snow = new THREE.Color(0xf1f5f8);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const x = cx - R + i * stp, y = cy - R + j * stp, k = (j * n + i) * 3, dd = outside(x, y);
         op[k] = x; op[k + 1] = outerH(x, y); op[k + 2] = -y;
         const pat = Math.sin(x / 47 + Math.sin(y / 61)) * Math.sin(y / 53 - x / 79);
         cc.copy(near).lerp(farC, Math.min(1, dd / 500)).offsetHSL(pat * 0.02, pat * 0.06, pat * 0.04 + (hash(i, j) - 0.5) * 0.04);
+        if (isle) {
+          const up = op[k + 1] - sea;
+          if (up > 6) cc.set(0x3f7f45); else if (up > 0.5) cc.set(LIE_COLOR.ob); else cc.set(0x3fc0bd).lerp(new THREE.Color(0x14648f), Math.min(1, dd / 330));
+        }
         if (alpine && dd > 330) cc.lerp(op[k + 1] > 150 + pat * 25 ? snow : stone, Math.min(1, (dd - 330) / 160));
         if (links && !desert && pat > 0.45) cc.lerp(new THREE.Color(0x6f8f4a), 0.5);           // green swales between the dunes
         oc[k] = cc.r; oc[k + 1] = cc.g; oc[k + 2] = cc.b;
@@ -757,9 +777,9 @@ const View3D = (() => {
       const outer = new THREE.Mesh(og, new THREE.MeshLambertMaterial({ vertexColors: true })); outer.receiveShadow = true; group.add(outer);
 
       // forest (or dune scrub) carrying on past the course boundary, simple shapes since it's all far away
-      const N = desert ? 0 : links ? 500 : 2600, fd = new THREE.Object3D(), fc = new THREE.Color();
+      const N = desert || isle ? 0 : links ? 500 : 2600, fd = new THREE.Object3D(), fc = new THREE.Color();
       if (ezTemplates) {                       // camera-facing pictures of the real trees
-        const pool = links ? ezTemplates.pine : [...ezTemplates.pine, ...ezTemplates.oak, ...ezTemplates.birch];
+        const pool = links || winter ? ezTemplates.pine : [...ezTemplates.pine, ...ezTemplates.oak, ...ezTemplates.birch];
         const lists = new Map(pool.map(t => [t, []]));
         let fs = (h.seed || 3) * 7 + 1; const fr = () => (fs = (fs * 16807) % 2147483647) / 2147483647;
         for (let i = 0, n = 0; i < N * 3 && n < N; i++) {
@@ -767,14 +787,14 @@ const View3D = (() => {
           if (dd < 6 || dd > 520 || (links ? fr() > 0.35 : fr() > 0.95 - dd / 900)) continue;
           const tpl = pool[Math.floor(fr() * pool.length)], im = tpl.impostor, ht = links ? 4 + fr() * 4 : 13 + fr() * 13, sc = ht / tpl.height;
           fd.position.set(x, outerH(x, y) + (im.bottom - tpl.base) * sc - 0.3, -y); fd.scale.set(im.w * sc * (0.9 + fr() * 0.2), im.h * sc, 1); fd.updateMatrix();
-          lists.get(tpl).push(fd.matrix.clone()); n++;
+          lists.get(tpl).push([fd.matrix.clone(), leafTint(h, Object.keys(ezTemplates).find(k => ezTemplates[k].includes(tpl)), fr)]); n++;
         }
         const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
         for (const [tpl, mats] of lists) {
           if (!mats.length) continue;
           tpl.billboardMat ||= billboardMaterial(tpl.impostor.tex);
           const bb = new THREE.InstancedMesh(quad, tpl.billboardMat, mats.length);
-          mats.forEach((m, i) => bb.setMatrixAt(i, m)); bb.frustumCulled = false; bb.userData.sharedMat = true; group.add(bb);
+          mats.forEach(([m, tint], i) => { bb.setMatrixAt(i, m); bb.setColorAt(i, tint); }); bb.frustumCulled = false; bb.userData.sharedMat = true; group.add(bb);
         }
       } else {
       const pines = new THREE.InstancedMesh(new THREE.ConeGeometry(0.33, 1, 7).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
@@ -802,7 +822,7 @@ const View3D = (() => {
     }
 
     // trees (instanced, with per-tree color, size and rotation variation)
-    const trees = (d.trees || []).filter(t => t[3] !== 'cactus'), cacti = (d.trees || []).filter(t => t[3] === 'cactus'), dummy = new THREE.Object3D(), tc = new THREE.Color();
+    const trees = (d.trees || []).filter(t => !['cactus', 'palm'].includes(t[3])), palms = (d.trees || []).filter(t => t[3] === 'palm'), cacti = (d.trees || []).filter(t => t[3] === 'cactus'), dummy = new THREE.Object3D(), tc = new THREE.Color();
     let seed = h.seed || 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     if (cacti.length) {                          // saguaros: a ribbed column with two arms, one unit tall
       const tube = (r, len, x, y, tilt = 0) => new THREE.CapsuleGeometry(r, len, 4, 9).rotateZ(tilt).translate(x, y, 0);
@@ -816,6 +836,28 @@ const View3D = (() => {
       });
       mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
     }
+    if (palms.length) {                          // a leaning trunk and a crown of drooping, feathered fronds, one unit tall
+      const lean = new THREE.CatmullRomCurve3([[0, 0], [0.03, 0.35], [0.09, 0.7], [0.17, 0.98]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+      const p = [], F = 13;
+      for (let f = 0; f < F; f++) {
+        const a = f * 2.4, len = 0.36 + 0.07 * Math.sin(f * 5), rise = 0.05 + 0.3 * f / F, dir = [Math.cos(a), Math.sin(a)];
+        const at = t => [0.17 + dir[0] * len * t, 0.98 + rise * t - 0.42 * t * t, dir[1] * len * t];
+        for (let k = 0; k < 13; k++) for (const s of [-1, 1]) {
+          const t = 0.04 + k * 0.074, w = 0.12 * Math.sin(Math.PI * (0.15 + 0.8 * t)), tip = at(t + 0.12);
+          p.push(...at(t), ...at(t + 0.07), tip[0] - dir[1] * w * s, tip[1] - 0.05, tip[2] + dir[0] * w * s);
+        }
+      }
+      const crown = new THREE.BufferGeometry(); crown.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); crown.computeVertexNormals();
+      const mk = (geo, extra) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, ...extra }), palms.length); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
+      const trunk = mk(new THREE.TubeGeometry(lean, 8, 0.016, 7), {}), top = mk(crown, { side: THREE.DoubleSide });
+      palms.forEach(([a, o, ht], n) => {
+        const [x, y] = Courses.fromLocal(h, a, o);
+        dummy.position.copy(V(x, y, groundAt(x, y) - 0.15)); dummy.rotation.set(0, rnd() * 6.3, 0); dummy.scale.setScalar(ht * 0.72); dummy.updateMatrix();
+        trunk.setMatrixAt(n, dummy.matrix); trunk.setColorAt(n, tc.set(0x9a7f5c).offsetHSL(0, 0, (rnd() - 0.5) * 0.1));
+        top.setMatrixAt(n, dummy.matrix); top.setColorAt(n, tc.set(0x5f9a3c).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.1));
+      });
+      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    }
     if (ezTemplates) {
       // Every tree has a full 3D version and a billboard picture; updateTreeLOD() shows whichever suits its distance.
       treeLOD = { items: [], meshes: new Map(), at: null };
@@ -826,7 +868,7 @@ const View3D = (() => {
         dummy.position.copy(V(x, y, z - tpl.base * sc - 0.15)); dummy.rotation.set(0, rnd() * Math.PI * 2, 0); dummy.scale.setScalar(sc); dummy.updateMatrix();
         const full = dummy.matrix.clone();
         dummy.position.copy(V(x, y, z + (im.bottom - tpl.base) * sc - 0.15)); dummy.rotation.set(0, 0, 0); dummy.scale.set(im.w * sc, im.h * sc, 1); dummy.updateMatrix();
-        treeLOD.items.push({ tpl, x, y, full, card: dummy.matrix.clone() });
+        treeLOD.items.push({ tpl, x, y, tint: leafTint(h, kind, rnd), full, card: dummy.matrix.clone() });
         if (!treeLOD.meshes.has(tpl)) treeLOD.meshes.set(tpl, 0);
         treeLOD.meshes.set(tpl, treeLOD.meshes.get(tpl) + 1);
       });
@@ -868,7 +910,7 @@ const View3D = (() => {
         const cr = crowns[kind] || crowns.pine;
         dummy.position.copy(V(x, y, z + ht * (tf + (1 - tf) / 2) - ht * 0.04));
         dummy.scale.set(w, ht * (kind === 'oak' ? 0.85 : 1) * (1 - tf) / 0.72, w); dummy.updateMatrix();
-        tc.set(crownCol).offsetHSL((rnd() - 0.5) * 0.05, (rnd() - 0.5) * 0.14, (rnd() - 0.5) * 0.1);
+        tc.set(crownCol).offsetHSL((rnd() - 0.5) * 0.05, (rnd() - 0.5) * 0.14, (rnd() - 0.5) * 0.1).multiply(leafTint(h, kind, rnd));
         cr.core.setMatrixAt(cr.n, dummy.matrix); cr.core.setColorAt(cr.n, tc.clone().multiplyScalar(0.55));
         cr.cards.setMatrixAt(cr.n, dummy.matrix);
         cr.cards.setColorAt(cr.n, leafAtlas && kind !== 'pine' ? tc.clone().lerp(new THREE.Color(kind === 'birch' ? 0xfff6d8 : 0xffffff), 0.7) : tc);

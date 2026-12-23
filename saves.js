@@ -16,7 +16,7 @@ const Saves = (() => {
     out.shots = (Array.isArray(p.shots) ? p.shots : []).filter(s => s && num(s.t) && typeof s.club === 'string' && ['carry', 'total', 'off', 'speed', 'ball'].every(k => num(s[k])))
       .map(({ t, club, carry, total, off, speed, ball }) => ({ t, club: club.slice(0, 20), carry, total, off, speed, ball })).slice(-MAX_SHOTS);
     out.rounds = (Array.isArray(p.rounds) ? p.rounds : []).filter(r => r && num(r.t) && typeof r.course === 'string' && num(r.par) && Array.isArray(r.scores) && r.scores.length && r.scores.length <= 18 && r.scores.every(n => Number.isInteger(n) && n > 0 && n < 30))
-      .map(({ t, course, par, scores }) => ({ t, course: course.slice(0, 40), par, scores: scores.slice() })).slice(-MAX_ROUNDS);
+      .map(({ t, course, part, par, scores }) => ({ t, course: course.slice(0, 40), part: ['full', 'front', 'back'].includes(part) ? part : 'front', par, scores: scores.slice() })).slice(-MAX_ROUNDS);
     for (const [k, v] of Object.entries(obj(p.progress))) if (k !== '__proto__' && v && typeof v === 'object') out.progress[k] = v;   // checked again when the round is resumed
     if (typeof p.last === 'string') out.last = p.last;
     out.taught = p.taught === true;
@@ -84,14 +84,14 @@ const Saves = (() => {
       saveProgress(course, snap) { edit(p => { p.progress[course] = snap; p.last = course; }); },
       clearProgress(course) { edit(p => { delete p.progress[course]; p.last = course; }); },
       // Every golfer in the group who is also a saved player here gets the round.
-      addRound(course, par, golfers, t = Date.now()) {
+      addRound(course, par, golfers, part = 'full', t = Date.now()) {
         return change(d => {
           const saved = [];
           golfers.forEach((g, i) => {
             const id = d.current === GUEST && i === 0 ? GUEST : idOf(g.name);
             if (id === GUEST) own(d);
             const p = d.players[id]; if (!p || saved.includes(id)) return;
-            p.rounds.push({ t, course, par, scores: g.scores.slice() }); p.rounds = p.rounds.slice(-MAX_ROUNDS); saved.push(id);
+            p.rounds.push({ t, course, part, par, scores: g.scores.slice() }); p.rounds = p.rounds.slice(-MAX_ROUNDS); saved.push(id);
           });
           return saved.length;
         });
