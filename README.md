@@ -8,6 +8,16 @@ Aim a phone at a velvet swing-path mat from a tripod or straight overhead. The c
 
 > Status: working prototype. The game, physics and courses run. The camera pipeline is tested on real swing footage with a simulated mat, and has **not yet been tested live on a real mat** (see [ROADMAP.md](ROADMAP.md)).
 
+## Show the shot on a TV
+
+Tap **Show on TV** on the course view. The TV gets only the 3D view and the shot numbers; the controls stay on the phone or computer.
+
+- **Cast to a TV** (Chrome on a computer): sends the view to a Chromecast, Google TV or a TV with Google Cast built in, using the browser's Presentation API.
+- **TV with a web browser**: open this page on the TV, choose **This is the TV** and type the code. The TV draws the 3D itself, so older TVs may be too slow or not open the page.
+- **Any other TV**: turn on screen mirroring, then choose **Open TV view here** for a screen without controls.
+
+The playing device sends small updates, not video, for the first two (`tv.js`).
+
 ## Overhead camera setup
 
 1. Secure the phone straight down, clear of the entire swing. Use the 16 × 12 inch velvet surface with the long axis pointing at the target. Light the pad evenly. Frame roughly 8 feet along the swing, including the approach and follow-through.
