@@ -20,7 +20,64 @@ const Overhead = (() => {
       ctx.drawImage(video,0,0);
       return ctx.getImageData(0,0,w,h).data;
     }
-    return {point,render,ppm,outline:[[0,-1],[1,-1],[1,1],[0,1]].map(([u,v])=>point(u*length-along,v*width/2-across))};
+    // The same calibration after the mat slid x, y metres and turned about the ball spot.
+    const moved=(x,y,turn)=>{const f=shifted(point,x,y,turn);return calibration(f(-along,-across),f(length-along,-across),f(0,0));};
+    return {point,render,ppm,moved,mat:{left:-along,right:length-along,top:-width/2-across,bottom:width/2-across},outline:[[0,-1],[1,-1],[1,1],[0,1]].map(([u,v])=>point(u*length-along,v*width/2-across))};
+  }
+
+  const shifted=(point,x,y,turn)=>(u,v)=>point(x+u*Math.cos(turn)-v*Math.sin(turn),y+u*Math.sin(turn)+v*Math.cos(turn));
+
+  // A club can push the mat along the floor. Compare its printed lines and edges with the clean view and
+  // return how far it went ({x, y} pixels, turn in radians about the ball spot), or null if it cannot be found.
+  // px and clean are rectified RGBA views, w x h, with the ball spot in the middle; box is the mat in that view.
+  function follow(clean,px,w,h,box){
+    const L=new Float32Array(w*h), spots=[], ratios=[];
+    for(let i=0;i<w*h;i++)L[i]=(px[i*4]+px[i*4+1]+px[i*4+2])/3;
+    const left=Math.max(1,Math.ceil(box.left)-2),right=Math.min(w-2,Math.floor(box.right)+2),top=Math.max(1,Math.ceil(box.top)-2),bottom=Math.min(h-2,Math.floor(box.bottom)+2);
+    const lum=(x,y)=>{const j=(y*w+x)*4;return (clean[j]+clean[j+1]+clean[j+2])/3;};
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const v=lum(x,y), edge=Math.abs(lum(x+1,y)-lum(x-1,y))+Math.abs(lum(x,y+1)-lum(x,y-1));
+      // Lines and edges say where the mat is. A few plain spots keep a match from landing on the wrong line.
+      if(edge>24 || (x%5===0 && y%5===0))spots.push(x-w/2,y-h/2,v);
+      if(x%4===0 && y%4===0 && v>30)ratios.push(L[y*w+x]/v);
+    }
+    if(spots.length<300 || !ratios.length)return null;
+    const gain=ratios.sort((a,b)=>a-b)[ratios.length>>1];
+    function cost(x,y,turn,step){
+      const c=Math.cos(turn),s=Math.sin(turn);
+      let sum=0,n=0;
+      for(let k=0;k<spots.length;k+=3*step){
+        const u=w/2+x+spots[k]*c-spots[k+1]*s, v=h/2+y+spots[k]*s+spots[k+1]*c;
+        n++;
+        const i=Math.floor(u),j=Math.floor(v);
+        if(i<0||j<0||i>w-2||j>h-2){sum+=20;continue;}         // slid out of view: neither for nor against
+        const p=j*w+i,fx=u-i,fy=v-j;
+        const got=(L[p]*(1-fx)+L[p+1]*fx)*(1-fy)+(L[p+w]*(1-fx)+L[p+w+1]*fx)*fy;
+        sum+=Math.min(40,Math.abs(got-spots[k+2]*gain));      // the mark, the ball and the club count only so much
+      }
+      return sum/n;
+    }
+    const here=cost(0,0,0,1);
+    if(here<5)return {x:0,y:0,turn:0};
+    let best={x:0,y:0,turn:0,c:here};
+    const step=Math.max(1,Math.floor(spots.length/3/220));
+    let coarse={c:Infinity};
+    for(const turn of [0,-.06,.06])for(let y=-18;y<=18;y+=2)for(let x=-26;x<=26;x+=2){
+      const c=cost(x,y,turn,step);
+      if(c<coarse.c)coarse={x,y,turn,c};
+    }
+    coarse.c=cost(coarse.x,coarse.y,coarse.turn,1);
+    if(coarse.c<best.c)best=coarse;
+    for(let d=1,a=.02;d>.1;d/=2,a/=2)for(let again=true;again;){
+      again=false;
+      for(const [i,j,k] of [[d,0,0],[-d,0,0],[0,d,0],[0,-d,0],[0,0,a],[0,0,-a]]){
+        const c=cost(best.x+i,best.y+j,best.turn+k,1);
+        if(c<best.c-1e-4){best={x:best.x+i,y:best.y+j,turn:best.turn+k,c};again=true;}
+      }
+    }
+    if(best.c>16 || Math.abs(best.x)>27 || Math.abs(best.y)>19 || Math.abs(best.turn)>.14)return null;
+    if(best.c>.8*here || Math.hypot(best.x,best.y)<.8 && Math.abs(best.turn)<.012)return {x:0,y:0,turn:0};
+    return {x:best.x,y:best.y,turn:best.turn};
   }
 
   // Two rear corners, then the target corner adjacent to the second tap,
@@ -86,7 +143,11 @@ const Overhead = (() => {
       for(let i=0;i<m.indices.length;i++) m.output[i]=pixels[m.indices[i]];
       return new Uint8ClampedArray(m.output.buffer);
     }
-    return {point,render,outline:corners,angled:true};
+    const moved=(x,y,turn)=>{
+      const f=shifted(point,x,y,turn), at=(u,v)=>f((u-u0)*length,(v-v0)*width);
+      return angled(at(0,0),at(0,1),at(1,1),at(1,0),f(0,0));
+    };
+    return {point,render,moved,mat:{left:-u0*length,right:(1-u0)*length,top:-v0*width,bottom:(1-v0)*width},outline:corners,angled:true};
   }
 
   // Optical marker or a compact dark head against the clean reference.
@@ -301,6 +362,6 @@ const Overhead = (() => {
     }
     return {push,take,reset};
   }
-  return {calibration,angled,tracker,W,H,scale};
+  return {calibration,angled,follow,tracker,W,H,scale};
 })();
 if(typeof module!=='undefined') module.exports=Overhead;
