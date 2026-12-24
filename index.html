@@ -10,8 +10,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>GolfSim</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
 <style>
 /* Layout: sim-bay screen — range canvas fills the left, a scoreboard column of shot numbers on the right; stacks on phones. Deliberately one dark look (a dim hitting bay). */
 :root {
@@ -201,7 +200,8 @@ button:disabled {opacity:.45;cursor:default}
 .data th,.data td {text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);font-weight:400}
 .data th {color:var(--muted);font-size:13px}
 .data tr>:first-child {text-align:left}
-#topRow {justify-content:space-between;flex-wrap:nowrap}
+#topRow {justify-content:space-between;flex-wrap:nowrap;gap:6px}
+#topRow button {padding:10px 9px;white-space:nowrap}
 #playerBtn {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rangePanel {display:grid;gap:8px}
 #practiceMode {width:100%}
@@ -463,8 +463,8 @@ body.onRange #playBar>:not(#club):not(#undoBtn):not(#practiceMsg),body:not(.onRa
   <p class="status" id="sensorLink"></p>
 </section>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" async onload="window.fillPairing?.()"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.min.js" async onload="window.fillPairing?.()"></script>
 <script src="sim.js?v=bag1"></script>
 <script src="saves.js?v=4"></script>
 <script src="tutorial.js?v=5"></script>
@@ -480,17 +480,17 @@ body.onRange #playBar>:not(#club):not(#undoBtn):not(#practiceMsg),body:not(.onRa
 <script src="courses.js?v=putts1"></script>
 <script src="games.js?v=1"></script>
 <script src="sound.js?v=2"></script>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/" } }</script>
 <script type="module">
   // three.js as a module (needed by ez-tree), shared with the rest of the app as window.THREE
   import * as THREE from 'three';
   import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
   window.THREE = THREE; window.GLTFLoader = GLTFLoader; dispatchEvent(new Event('three-ready'));
   // ez-tree (MIT): realistic procedural trees with photo bark/leaf textures and wind
-  import('https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/build/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
+  import('./vendor/ez-tree/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
 <script src="hole3d.js?v=look2"></script>
-<script src="view3d.js?v=gfx1"></script>
+<script src="view3d.js?v=local1"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : ['more-courses', ...c.holes.slice(0, 9).map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)]))) {
@@ -1504,7 +1504,7 @@ function updateHole(msg) {
   if (!round.done && puttable()) { const o = Courses.puttOdds(Courses.dist(round.ball, h.pin)); $('puttBtn').textContent = o.high === 1 ? 'Tap in' : `Putt · ${o.low} or ${o.high}`; }
   $('nextHole').hidden = !round.done;
   $('nextHole').textContent = last ? 'New round' : 'Next hole';
-  $('aimL').hidden = $('aimR').hidden = round.done||handoff!==null;
+  $('aimL').hidden = $('aimR').hidden = round.done||handoff!==null||round.lie==='green';   // putting aims itself
   const multi=golfers.length>1;
   $('turnBanner').hidden=!multi||mode!=='course';
   $('standings').hidden=!multi;

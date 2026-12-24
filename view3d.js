@@ -13,7 +13,7 @@ const View3D = (() => {
   let blades = null, bladesAt = '', grid = null, field = null;
   let birds = [], lieTex = null, skyLight = null, peg, blob, leafTex, barkTex, pmrem; const foliage = {};
   let leafAtlas = null, photoBark = null, assetsReady = false, ezTemplates = null, treeLOD = null, grassModel = null;
-  const EZ_ASSETS = 'https://cdn.jsdelivr.net/npm/@dgreenheck/ez-tree@1.1.0/src/app/public/';   // MIT, from the ez-tree package
+  const EZ_ASSETS = 'vendor/ez-tree/';   // MIT, from the ez-tree package
   // Graphics levels (Settings). ratio: sharpness cap; shadow: shadow map size, 0 = none; trees: yards of full 3D trees, pictures beyond; blades: share of grass blades; mirror: ponds reflect trees, not just sky
   const LEVELS = {
     high: { ratio: 2, shadow: 4096, trees: 140, blades: 1, mirror: true },
