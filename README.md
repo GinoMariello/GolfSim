@@ -156,7 +156,8 @@ GolfSim's own code is MIT licensed (see `LICENSE`). The third-party material bel
 - `models/`: PaddleOCR PP-OCRv4 detector, recognizer and key list (Apache-2.0).
 - `realclubs/`: test photos and a clip under CC BY-SA 3.0, CC BY 2.0 and CC BY 4.0. Authors and licenses are in `realclubs/CREDITS.txt`.
 - `golfdb/CREDITS.txt`: GolfDB credit.
-- Runtime libraries from CDN: onnxruntime-web 1.17.1, PeerJS 1.5.4.
+- `vendor/`: three.js, ez-tree, PeerJS, the QR library and fonts, served from this site. Versions and licenses are in `vendor/CREDITS.txt`.
+- Still from a CDN, only for reading a club's number: onnxruntime-web 1.17.1, Tesseract.js 5.1.1.
 
 ## Tech
 
