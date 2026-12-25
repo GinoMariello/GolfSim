@@ -73,6 +73,8 @@ function impactBuffer(){
       slot.t=t;slot.view=view;slot.pixels.set(px);ring.push(slot);
     },
     around(t){const at=ring.findLast(f=>f.t<=t)?.view;return ring.filter(f=>f.view===at && f.t>t-400 && f.t<t+230);},
+    // Everything near the hit, split where the view was realigned: a hit often shoves the mat just after the ball has gone.
+    pieces(t){const near=ring.filter(f=>f.t>t-500 && f.t<t+450);return [...new Set(near.map(f=>f.view))].map(v=>near.filter(f=>f.view===v));},
     clip(track){
       const c=document.createElement('canvas');c.width=Overhead.W;c.height=Overhead.H;
       const ctx=c.getContext('2d'), frames=[];
@@ -93,7 +95,7 @@ function playImpact(el,frames){
   if(!Array.isArray(frames)||frames.length<2||frames.length>60||
     frames.some(f=>!Number.isFinite(f?.dt)||typeof f.img!=='string'||!f.img.startsWith('data:image/jpeg;base64,')||f.img.length>90000))return;
   clearTimeout(el.timer);el.hidden=false;
-  el.innerHTML='<small>Impact replay · ⅛ speed · Cyan club path</small><img style="width:100%;display:block" alt="Clubhead crossing the ball spot"><button>Replay</button> <span></span>';
+  el.innerHTML='<small>Impact replay · ⅛ speed · Cyan club or ball path</small><img style="width:100%;display:block" alt="Clubhead crossing the ball spot"><button>Replay</button> <span></span>';
   function show(i){
     clearTimeout(el.timer);
     el.querySelector('img').src=frames[i].img;
