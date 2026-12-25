@@ -1,12 +1,12 @@
 // Tells a hit from someone placing a ball or stepping on the mat. Pure JS, works on the rectified mat view.
 // A club crosses the mat in an instant and the ball is gone. A hand or a foot covers the mat for much longer.
 function HitWatch(W, H, scale) {
-  const QUICK = 320, STEADY = 450;                       // ms: longest a hit may hide the mat or ball; how long a ball must sit still
+  const QUICK = 320, STEADY = 450, PATIENT = 900;        // ms: longest a hit may hide the mat or ball; how long a ball must sit still, and with a club resting beside it
   const R = .06 * scale, BALL = Math.PI * (.0213 * scale) ** 2;
   let green = null, least = 0, spot = [], light = 0;
-  let clearAt, clearSince, hidden, ballAt, ballSince, goneAt, armed, here, last;
+  let clearAt, clearSince, hidden, ballAt, ballSince, goneAt, armed, based, here, last, besideAt, strayAt, stray;
   forget();
-  function forget() { clearAt = clearSince = ballAt = ballSince = goneAt = last = null; hidden = 0; armed = here = false; }
+  function forget() { clearAt = clearSince = ballAt = ballSince = goneAt = last = besideAt = strayAt = null; hidden = 0; armed = based = here = stray = false; }
   const excess = (px, j) => (px[j + 1] - Math.max(px[j], px[j + 2])) / (px[j] + px[j + 1] + px[j + 2] + 1);
   const lum = (px, j) => (px[j] + px[j + 1] + px[j + 2]) / 3;
 
@@ -20,28 +20,37 @@ function HitWatch(W, H, scale) {
     least = typical * .35; green = all.filter(j => excess(px, j) > typical * .5);
   }
   function look(px) {
-    let covered = 0, sum = 0, white = 0, bare = 0;
-    for (const j of green) if (excess(px, j) < least) covered++; else sum += lum(px, j);
+    let covered = 0, sum = 0, white = 0, bare = 0, other = 0;
+    for (const j of green) if (excess(px, j) < least) { covered++; if (light && lum(px, j) > light * 1.2) other++; } else sum += lum(px, j);
     const clear = covered < .035 * green.length;
     if (clear) light = sum / (green.length - covered);
     for (const j of spot) if (excess(px, j) >= least) bare++; else if (lum(px, j) > light * .85) white++;
-    return { clear, ball: white > .4 * BALL && white < 2.2 * BALL, gone: white < .25 * BALL && bare > .6 * spot.length };   // else a club or hand is over the spot
+    return { clear, club: covered < .12 * green.length, off: other > .4 * BALL && other < 2.2 * BALL, ball: white > .4 * BALL && white < 2.2 * BALL, gone: white < .25 * BALL && bare > .6 * spot.length };   // else a club or hand is over the spot
   }
 
   // One call per frame. slideAt: when the mat was first seen out of place; it can only be read again once it settles.
-  // Returns 'ready' (a ball has settled), 'hit' (it left in an instant), 'removed' (it was taken away) or null.
+  // Returns 'ready' (a ball has settled), 'set' (it has, but a club still rests on the mat), 'hit' (it left in an instant), 'removed' (it was taken away) or null.
   function push(px, t, slideAt = 0) {
     if (!green) return null;
     if (last !== null && t < last) forget();
     last = t;
     const seen = look(px);
     here = seen.clear && seen.ball;
-    if (!seen.clear) { clearSince = ballSince = goneAt = null; return null; }
+    strayAt = seen.clear && seen.off && !seen.ball ? strayAt ?? t : null; stray = strayAt !== null && t - strayAt >= STEADY;
+    if (!seen.clear) {
+      clearSince = ballSince = goneAt = null;
+      const beside = seen.ball && seen.club; here = beside && armed;
+      if (!beside) { besideAt = null; return null; }
+      besideAt ??= t; if (armed) ballAt = t;
+      else if (t - besideAt >= PATIENT) { armed = here = true; based = false; ballAt = t; return 'set'; }
+      return null;
+    }
+    besideAt = null;
     if (clearSince === null) { hidden = clearAt === null ? 0 : (slideAt > clearAt ? slideAt : t) - clearAt; clearSince = t; }
     clearAt = t;
     if (seen.ball) {
       goneAt = null; ballAt = t; ballSince ??= t;
-      if (!armed && t - ballSince >= STEADY) { armed = true; return 'ready'; }
+      if (!(armed && based) && t - ballSince >= STEADY) { armed = based = true; return 'ready'; }
     } else {
       ballSince = null;
       if (!seen.gone) goneAt = null;
@@ -59,6 +68,6 @@ function HitWatch(W, H, scale) {
     if (here) return false;
     return (clearSince === null ? clearAt === null ? 0 : since - clearAt : last - clearSince < 1500 ? hidden : 0) <= QUICK;
   }
-  return { learn, push, struck, get ball() { return here; }, get left() { return armed && !here; }, get knows() { return !!green; } };
+  return { learn, push, struck, get ball() { return here; }, get set() { return armed && here; }, get stray() { return stray; }, get left() { return armed && !here; }, get knows() { return !!green; } };
 }
 if (typeof module !== 'undefined') module.exports = HitWatch;
