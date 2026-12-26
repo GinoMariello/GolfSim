@@ -79,8 +79,7 @@ const TV = (() => {
     const open3d = () => { try { View3D.init($('range3d'), () => drawRange()); use3d = view3dReady = true; } catch (e) { console.warn('3D unavailable, showing the map', e); } drawRange(); };
     if (window.THREE) open3d(); else addEventListener('three-ready', open3d, { once: true });
     addEventListener('resize', () => { if (!flying) drawRange(); });
-    const awake = () => navigator.wakeLock?.request('screen').catch(() => {}); awake();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) awake(); });
+    stayAwake();
   }
 
   // ---- "Show on TV" ----

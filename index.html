@@ -491,7 +491,7 @@ body.onRange #playBar>:not(#club):not(#undoBtn):not(#practiceMsg),body:not(.onRa
   import('./vendor/ez-tree/ez-tree.es.js').then(m => { window.EzTree = m; }).catch(e => console.warn('ez-tree unavailable, using built-in trees', e));
 </script>
 <script src="hole3d.js?v=look2"></script>
-<script src="view3d.js?v=local1"></script>
+<script src="view3d.js?v=stable1"></script>
 <script>
 // Load every hole's 3D dressing that exists (holes3d/<course-slug>-<n>.js); missing files fall back to default scenery.
 for (const file of new Set(Object.entries(Courses.COURSES).flatMap(([name, c]) => c.pack ? [c.pack] : ['more-courses', ...c.holes.slice(0, 9).map((_, i) => `${Hole3D.slug(name)}-${i + 1}`)]))) {
@@ -692,7 +692,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     else if(taps && [m.u,m.v].every(n=>Number.isFinite(n)&&n>=0&&n<=1)) tap(m.u,m.v);
   }
 
-  let stopFrames, wake, closed=false, stream, opened, seenAt=0;
+  let stopFrames, wake, closed=false, stream, opened, seenAt=0, watchdog, reopening=false;
   async function keepAwake(){
     if(closed || wake || !navigator.wakeLock || document.hidden) return;
     try {
@@ -705,10 +705,10 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
   function visibility(){
     if(document.hidden){ if(file){video.pause(); updatePlayback();} publish?.({state:'Paused · reopen camera tab',fps:0}); return; }
     keepAwake();
-    if(!file && !waiting && plane) reset();
+    if(!file){seenAt=Date.now();video.play().catch(()=>{});if(!waiting && plane)reset();}
   }
   function close(){
-    closed=true;scanner?.stop("");wide.clear();stopFrames?.(); wake?.release();
+    closed=true;clearInterval(watchdog);scanner?.stop("");wide.clear();stopFrames?.(); wake?.release();
     if(fileURL){video.pause(); URL.revokeObjectURL(fileURL); fileURL=null;}
     stream?.getTracks?.().forEach(track=>track.stop());
     document.removeEventListener('visibilitychange',visibility);
@@ -724,18 +724,41 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
     };
     video.onerror=()=>{statusEl.textContent='Cannot decode this file. Try an original compatible MOV or MP4.';};
     fileURL=URL.createObjectURL(file);video.src=fileURL;video.preload='auto';video.load();
-  } else opened=Promise.resolve().then(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', frameRate: { ideal: 240 }, width: { ideal: 1280 } }, audio: false }))
-    .then(s => {
-      stream=s;
-      if(closed){close();return;}
-      video.srcObject=s;
+  } else opened=openCamera()
+    .then(() => {
+      if(closed)return;
       document.addEventListener('visibilitychange',visibility);
-      keepAwake();
-      return video.play();
+      keepAwake();seenAt=Date.now();watchdog=setInterval(revive,2000);
     })
     .then(() => { overlay.parentElement.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight; })   // preview shows the whole frame, so taps land where they look
     .then(() => { if(!closed) loop(); })
     .catch(err => { close(); statusEl.textContent = 'Camera unavailable: ' + err.message + '. Open over https and allow the camera.'; publish?.({state:'Camera unavailable',fps:0,help:statusEl.textContent}); });
+
+  async function openCamera(){
+    const s=await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', frameRate: { ideal: 240 }, width: { ideal: 1280 } }, audio: false });
+    stream=s;
+    if(closed){close();return;}
+    video.srcObject=s;
+    await video.play();
+  }
+  // A call, another app or a locked screen can take the camera away. Open it again; the mat stays set.
+  async function revive(){
+    if(closed || document.hidden || reopening || Date.now()-seenAt<6000 && stream.getVideoTracks()[0]?.readyState==='live')return;
+    reopening=true;statusEl.textContent='Camera stopped. Starting it again.';
+    try{
+      stopFrames?.();stream.getTracks().forEach(track=>track.stop());
+      await openCamera();
+      if(closed)return;
+      seenAt=Date.now();lastTime=-Infinity;followAt=-Infinity;
+      if(plane)reset();else statusEl.textContent='Camera is back. Tap the mat.';
+      loop();
+    }catch(err){
+      const refused=err.name==='NotAllowedError';                    // asking again and again would only nag
+      if(refused)clearInterval(watchdog);
+      statusEl.textContent='Camera stopped: '+err.message+(refused?'. Reload to reconnect.':'. Trying again.');
+    }
+    finally{reopening=false;}
+  }
 
   function grab() { wctx.drawImage(video, 0, 0, W, H); return wctx.getImageData(0, 0, W, H).data; }
 
@@ -800,8 +823,7 @@ function matCam(video, overlay, statusEl, getTarget, getRoi, getThr, onReading, 
       }
       if(now-lastDraw>=33){lastDraw=now;draw();}
     },()=>{
-      close();statusEl.textContent='Camera stopped. Reload to reconnect.';
-      publish?.({state:'Camera stopped',fps:0});
+      publish?.({state:'Camera stopped · starting it again',fps:0});revive();
     });
   }
 
@@ -1024,6 +1046,10 @@ let hostScan;
 let shot = null, anim = 0, pending = null;
 const devices = new Map();
 
+const stayAwake = () => {                                        // the playing screen and the TV are watched, not touched
+  const ask = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
+  ask(); document.addEventListener('visibilitychange', ask);
+};
 function makeCode() { return Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); }
 
 function startHost() {
@@ -1055,8 +1081,9 @@ function startHost() {
   addEventListener('resize', () => drawRange());
   bindRange();
   listDevices();
-  openRoom(makeCode());
-  setMode('range');
+  let room; try { room = sessionStorage.getItem('mr-room'); } catch {}
+  openRoom(/^[A-Z]{4}$/.test(room || '') ? room : makeCode(), 5);       // a reload keeps its code, so the phones find it again
+  stayAwake(); setMode('range');
   demoShot();
 }
 
@@ -1104,16 +1131,16 @@ function fillPairing() {
   const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?v=' + Date.now().toString(36) + '&' + pairing.dataset.kind + '=' + code); q.make();      // a new address each time, so the phone never runs an old copy
   pairing.querySelector('.qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: 'Code that opens GolfSim on the phone' });
 }
-function openRoom(code) {
+function openRoom(code, tries = 0) {
   if (!window.Peer) { $('code').textContent = 'n/a'; $('shotSource').textContent = 'Linking unavailable offline. Single-device mode only.'; return; }
   const peer = new Peer(PREFIX + code);
-  const stuck = setTimeout(() => { peer.destroy(); openRoom(code); }, 20000);   // the pairing server sometimes never answers
+  const stuck = setTimeout(() => { peer.destroy(); openRoom(code, tries); }, 20000);   // the pairing server sometimes never answers
   peer.on('disconnected',()=>{
     const retry=()=>{if(!peer.destroyed && peer.disconnected){try{peer.reconnect();}catch{}setTimeout(retry,3000);}};
     setTimeout(retry,1500);
   });
-  peer.on('open', () => { clearTimeout(stuck); $('code').textContent = code; fillPairing(); });
-  peer.on('error', e => { if (e.type === 'unavailable-id') { clearTimeout(stuck); peer.destroy(); openRoom(makeCode()); } });
+  peer.on('open', () => { clearTimeout(stuck); $('code').textContent = code; try { sessionStorage.setItem('mr-room', code); } catch {} fillPairing(); });
+  peer.on('error', e => { if (e.type === 'unavailable-id') { clearTimeout(stuck); peer.destroy(); if (tries) setTimeout(openRoom, 2000, code, tries - 1); else openRoom(makeCode()); } });   // just after a reload the server still holds the old one
   peer.on('connection', conn => {
     links.add(conn);
     let feed, stale, replayTarget, view, asked=false;
@@ -1148,7 +1175,9 @@ function openRoom(code) {
     }
     conn.on('data', msg => {
       if(msg.type==='ping'){conn.send({type:'pong'});return;}
-      if (msg.type === 'hello') { devices.set(conn.peer, msg.role); listDevices();
+      if (msg.type === 'hello') {
+        if(msg.id){conn.device=msg.id;for(const old of [...links])if(old!==conn && old.device===msg.id)old.close();}      // the same phone back again: drop its dead link
+        devices.set(conn.peer, msg.role); listDevices();
         if(msg.role==='tv'){conn.toTV=s=>{if(conn.open)conn.send({type:'tv',s});};TV.add(conn.toTV);return;}
         if(msg.role==='remote'){conn.toTV=s=>{if(conn.open)conn.send({type:'tv',s});};TV.add(conn.toTV);}
         if((msg.role==='remote')===(pairing?.dataset.kind==='remote'))pairing?.close();
@@ -1802,7 +1831,10 @@ function drawRange(prog = 1) {
     $('windHud').hidden = !on;
     if (on) { $('windArrow').style.transform = `rotate(${knob('kWindDir') - (in3d && mode === 'course' ? aim : 0)}deg)`; $('windTxt').textContent = e + ' mph'; } }
   cv.hidden = in3d; $('range3d').hidden = !in3d;
-  if (in3d) return mode === 'range' ? View3D.render(Courses, practice.st, rangeAim(), carryOf($('club').value), prog) : View3D.render(Courses, round, aim, carryOf($('club').value), prog);
+  if (in3d) {
+    try { return mode === 'range' ? View3D.render(Courses, practice.st, rangeAim(), carryOf($('club').value), prog) : View3D.render(Courses, round, aim, carryOf($('club').value), prog); }
+    catch (e) { console.warn('3D stopped, showing the map', e); use3d = false; return drawRange(prog); }      // the shot and the turn carry on
+  }
   cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr;
   if (mode === 'course' && round) return drawHole(prog);
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -1870,7 +1902,7 @@ function join(code, role, statusEl, ready) {
   if (!window.Peer) { $('setupStatus').textContent = 'Linking needs an internet connection.'; return false; }
   $('setup').hidden = true;
   let peer,conn,retry,heartbeat,deadline,started=false,ended=false,attempt=0,lastReply;
-  const listeners=[];
+  const listeners=[], id=Math.random().toString(36).slice(2);
   const link={
     get open(){return !!conn?.open;},get bufferSize(){return conn?.bufferSize||0;},
     on(event,fn){if(event==='data')listeners.push(fn);},
@@ -1893,7 +1925,8 @@ function join(code, role, statusEl, ready) {
     const current=peer=new Peer();
     deadline=setTimeout(()=>reconnect(),12000);
     const lost=()=>{if(current===peer)reconnect();};
-    current.on('error',e=>{if(current===peer)reconnect(e?.type==='peer-unavailable');});current.on('disconnected',lost);current.on('close',lost);
+    // The pairing server is only needed to find the computer. Losing it later does not touch a link that is up.
+    current.on('error',e=>{if(current===peer && !conn?.open)reconnect(e?.type==='peer-unavailable');});current.on('disconnected',()=>{if(!conn?.open)lost();});current.on('close',lost);
     current.on('open',()=>{
       if(current!==peer)return;
       const channel=conn=current.connect(PREFIX+code,{reliable:true});
@@ -1906,7 +1939,7 @@ function join(code, role, statusEl, ready) {
       channel.on('open',()=>{
         if(current!==peer)return;
         clearTimeout(deadline);attempt=0;lastReply=Date.now();
-        channel.send({type:'hello',role});statusEl.textContent='Linked to range '+code;
+        channel.send({type:'hello',role,id});statusEl.textContent='Linked to range '+code;
         heartbeat=setInterval(()=>{
           if(Date.now()-lastReply>15000)return lost();
           if(channel.open)channel.send({type:'ping'});
@@ -2262,7 +2295,7 @@ $('joinSensor').onclick = () => {
   })) $('sensorView').hidden = false;
 };
 </script>
-<script src="tv.js?v=3"></script>
+<script src="tv.js?v=4"></script>
 <script src="remote.js?v=1"></script>
 </body>
 </html>
