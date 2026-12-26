@@ -468,6 +468,8 @@ const View3D = (() => {
   function init(canvas, onReady) {
     const THREE = T();
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // The graphics chip can drop the picture (sleep, too many tabs). The map shows meanwhile, then the hole is built again.
+    canvas.addEventListener('webglcontextlost', () => onReady()); canvas.addEventListener('webglcontextrestored', () => { builtKey = null; onReady(); });
     sunView.value = new THREE.Vector3(0, 1, 0); naturalGreens();
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Like a phone photo: colors stay true, only the brightest parts roll off, shadows keep a little haze. (Film curves turn grass neon.)
@@ -587,12 +589,12 @@ const View3D = (() => {
     grassTex = makeGrassTexture(); makeBirds();
     // continuous loop for wind, ripples and the camera glide; idles when the 3D view isn't on screen
     const tick = t => {
+      requestAnimationFrame(tick);                      // first, so one bad frame cannot freeze the view
       uTime.value = t / 1000;
       if (ezTemplates) for (const list of Object.values(ezTemplates)) for (const tpl of list) tpl.tree.update(uTime.value);   // wind
       const resting = t - askedAt > 3000 && t - drawnAt < 30;                                  // nothing moving but the wind: half the frames, less heat and battery
       if (asked) asked = false;                         // the shot animation already drew this frame
-      else if (lastArgs && !resting && !renderer.domElement.hidden && document.visibilityState === 'visible') { drawnAt = t; render(...lastArgs); }
-      requestAnimationFrame(tick);
+      else if (lastArgs && !resting && !renderer.domElement.hidden && document.visibilityState === 'visible') { drawnAt = t; try { render(...lastArgs); } catch (e) { lastArgs = null; console.warn('3D frame failed', e); } }
     };
     requestAnimationFrame(tick);
   }
@@ -911,7 +913,7 @@ const View3D = (() => {
   function build(Courses, h, d) {
     const THREE = T();
     flag?.material.map?.dispose();
-    if (group) { scene.remove(group); group.traverse(o => { if (o.userData.shared) { o.customDepthMaterial?.dispose(); return; } if (o.userData.sharedMat) { o.geometry?.dispose(); return; } if (o.userData.sharedGeo) { o.material?.dispose(); return; } o.geometry?.dispose(); if (o.material !== undefined && ![grassTex, leafTex, barkTex, photoBark, ...Object.values(foliage)].includes(o.material.map)) o.material.dispose?.(); o.customDepthMaterial?.dispose(); }); }
+    if (group) { scene.remove(group); group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.userData.shared) { o.customDepthMaterial?.dispose(); return; } if (o.userData.sharedMat) { o.geometry?.dispose(); return; } if (o.userData.sharedGeo) { o.material?.dispose(); return; } o.geometry?.dispose(); if (o.material !== undefined && ![grassTex, leafTex, barkTex, photoBark, ...Object.values(foliage)].includes(o.material.map)) o.material.dispose?.(); o.customDepthMaterial?.dispose(); }); }
     group = new THREE.Group(); scene.add(group);
     waters.forEach(w => w.target.dispose()); waters = []; pathSegs = []; tuftAt = ''; camCur = null; treeLOD = null;
     LIE_COLOR = PALETTE[h.style] || PALETTE.parkland;
@@ -1416,5 +1418,5 @@ const View3D = (() => {
   }
 
   const setCamMode = m => { camMode = m; shotCam = null; };
-  return { init, render: (...args) => { askedAt = performance.now(); return asked = render(...args); }, pick, setCamMode, setQuality, setAimLine: on => { showAim = on; }, get ready() { return assetsReady; } };
+  return { init, render: (...args) => { askedAt = performance.now(); return asked = render(...args); }, pick, setCamMode, setQuality, setAimLine: on => { showAim = on; }, get ready() { return assetsReady && !renderer.getContext().isContextLost(); } };
 })();
